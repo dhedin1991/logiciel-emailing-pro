@@ -1,0 +1,19 @@
+name: Garder Supabase éveillé
+
+# Un projet Supabase gratuit se met en pause après environ une semaine sans activité.
+# Cet appel hebdomadaire évite la pause (la synchro continue de fonctionner).
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Appel léger vers le projet
+        run: |
+          KEY=$(grep -o "static const _apiKey = '[^']*'" lib/services/sync_service.dart | sed "s/.*= '//; s/'//")
+          code=$(curl -s -m 30 -o /dev/null -w "%{http_code}" -H "apikey: $KEY" "https://dgpdmiqobgrcszmjyuhi.supabase.co/rest/v1/")
+          echo "HTTP $code"
