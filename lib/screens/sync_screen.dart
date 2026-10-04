@@ -294,7 +294,42 @@ class _SyncScreenState extends State<SyncScreen> {
     }
   }
 
+  bool _syncBusy = false;
+  bool _syncOk = true;
+  String? _syncSummary;
+  DateTime? _lastSyncAt;
+  bool _autoSync = true;
+  bool _syncAccounts = false;
+
+  Future<void> _syncNow() async {
+    setState(() {
+      _syncBusy = true;
+      _syncSummary = null;
+    });
+    try {
+      final report = await _syncService.syncNow();
+      final last = await _syncService.lastSyncAt();
+      if (!mounted) return;
+      setState(() {
+        _syncSummary = report.summary.isEmpty ? 'Rien à synchroniser.' : report.summary;
+        _syncOk = report.ok;
+        _lastSyncAt = last;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _syncSummary = friendlySyncError(e);
+        _syncOk = false;
+      });
+    } finally {
+      if (mounted) setState(() => _syncBusy = false);
+    }
+  }
+
   Future<void> _load() async {
+    _autoSync = await _syncService.isAutoSyncEnabled();
+    _syncAccounts = await _syncService.isAccountSyncEnabled();
+    _lastSyncAt = await _syncService.lastSyncAt();
     final code = await _syncService.getOrCreateSyncCode();
     final lastBackup = await _syncService.lastBackupAt();
     final reminderDays = await _syncService.reminderFrequencyDays();
@@ -527,6 +562,75 @@ class _SyncScreenState extends State<SyncScreen> {
               style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
             ),
             const SizedBox(height: 16),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Synchronisation complète', style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Contacts, listes de contacts, modèles, signatures et textes courts : ce que vous ajoutez, '
+                      'modifiez ou supprimez sur un appareil apparaît sur l\'autre. '
+                      'Sur le deuxième appareil, il suffit de saisir le même code de synchronisation (plus bas).',
+                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                    ),
+                    const SizedBox(height: 10),
+                    FilledButton.icon(
+                      onPressed: _syncBusy ? null : _syncNow,
+                      icon: _syncBusy
+                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          : const Icon(Icons.sync),
+                      label: const Text('Synchroniser maintenant'),
+                    ),
+                    if (_lastSyncAt != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          'Dernière synchronisation : ${_lastSyncAt!.day.toString().padLeft(2, '0')}/'
+                          '${_lastSyncAt!.month.toString().padLeft(2, '0')} à '
+                          '${_lastSyncAt!.hour.toString().padLeft(2, '0')}:${_lastSyncAt!.minute.toString().padLeft(2, '0')}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    if (_syncSummary != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(_syncSummary!, style: TextStyle(fontSize: 12, color: _syncOk ? Colors.green : Colors.orange)),
+                      ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Synchronisation automatique'),
+                      subtitle: const Text('Au démarrage puis toutes les 5 minutes, tant que le logiciel est ouvert.'),
+                      value: _autoSync,
+                      onChanged: (v) async {
+                        await _syncService.setAutoSync(v);
+                        setState(() => _autoSync = v);
+                      },
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Inclure mes comptes d\'envoi (chiffrés)'),
+                      subtitle: const Text(
+                        'Évite de les ajouter une deuxième fois. Mots de passe et connexions Gmail sont chiffrés '
+                        'avant l\'envoi : le serveur ne peut pas les lire. Activez-le sur les deux appareils.',
+                      ),
+                      value: _syncAccounts,
+                      onChanged: (v) async {
+                        await _syncService.setAccountSync(v);
+                        setState(() => _syncAccounts = v);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: const Text('Options avancées : écraser ou remplacer'),
+              children: [
             Wrap(
               spacing: 12,
               children: [
@@ -540,6 +644,8 @@ class _SyncScreenState extends State<SyncScreen> {
                   icon: const Icon(Icons.cloud_download_outlined),
                   label: const Text('Récupérer depuis le cloud'),
                 ),
+              ],
+            ),
               ],
             ),
             const SizedBox(height: 32),

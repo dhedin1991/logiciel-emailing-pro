@@ -2,8 +2,26 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:encrypt/encrypt.dart' as enc;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+const _syncSalt = 'emailingpro-sync-v1';
+const _syncIterations = 60000;
+
+/// PBKDF2-HMAC-SHA256 (RFC 2898), 32 octets — exécuté dans un isolate pour ne pas figer l'écran.
+Uint8List _deriveSyncKeyIsolate(String syncCode) {
+  final hmac = Hmac(sha256, utf8.encode(syncCode));
+  var u = hmac.convert([...utf8.encode(_syncSalt), 0, 0, 0, 1]).bytes;
+  final result = List<int>.from(u);
+  for (var i = 1; i < _syncIterations; i++) {
+    u = hmac.convert(u).bytes;
+    for (var j = 0; j < result.length; j++) {
+      result[j] ^= u[j];
+    }
+  }
+  return Uint8List.fromList(result);
+}
 
 /// Le fichier est chiffré avec un mot de passe : il faut le saisir pour l'ouvrir.
 class BackupPassphraseRequired implements Exception {
@@ -60,6 +78,49 @@ class BackupCrypto {
       if (data is Map<String, dynamic> && data['format'] == _format) return data;
     } catch (_) {}
     return null;
+  }
+
+  static final Map<String, Uint8List> _syncKeys = {};
+
+  static Future<Uint8List> _syncKey(String syncCode) async {
+    final cached = _syncKeys[syncCode];
+    if (cached != null) return cached;
+    final key = await compute(_deriveSyncKeyIsolate, syncCode);
+    _syncKeys[syncCode] = key;
+    return key;
+  }
+
+  /// Chiffre pour la synchronisation cloud : la clé vient du code de synchronisation
+  /// (le serveur ne voit que du texte chiffré, seuls vos appareils peuvent le lire).
+  static Future<String> encryptSync(String plain, String syncCode) async {
+    final iv = _randomBytes(12);
+    final key = await _syncKey(syncCode);
+    final encrypter = enc.Encrypter(enc.AES(enc.Key(key), mode: enc.AESMode.gcm));
+    final encrypted = encrypter.encryptBytes(utf8.encode(plain), iv: enc.IV(iv));
+    return jsonEncode({
+      'format': _format,
+      'v': 1,
+      'mode': 'synckey',
+      'iv': base64.encode(iv),
+      'data': base64.encode(encrypted.bytes),
+    });
+  }
+
+  static Future<String> decryptSync(String content, String syncCode) async {
+    final env = _envelope(content);
+    if (env == null) return content;
+    if (env['mode'] != 'synckey') return decrypt(content);
+    try {
+      final key = await _syncKey(syncCode);
+      final encrypter = enc.Encrypter(enc.AES(enc.Key(key), mode: enc.AESMode.gcm));
+      final bytes = encrypter.decryptBytes(
+        enc.Encrypted(base64.decode(env['data'] as String)),
+        iv: enc.IV(base64.decode(env['iv'] as String)),
+      );
+      return utf8.decode(bytes);
+    } catch (_) {
+      throw BackupWrongPassphrase();
+    }
   }
 
   static bool isEncrypted(String content) => _envelope(content) != null;

@@ -23,6 +23,7 @@ import 'screens/drafts_screen.dart';
 import 'screens/trash_screen.dart';
 import 'services/trash_service.dart';
 import 'widgets/resume_campaign.dart';
+import 'services/sync_service.dart';
 import 'services/trash_restorers.dart';
 
 void main() {
@@ -225,6 +226,7 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _selectedIndex = 0;
   final _scheduler = SchedulerService();
+  Timer? _autoSyncTimer;
 
   @override
   void initState() {
@@ -233,6 +235,11 @@ class _HomeShellState extends State<HomeShell> {
     TrashService.instance.refresh();
     _scheduler.start();
     _maybeShowOnboarding();
+    // Synchronisation automatique (si activée et déjà utilisée une fois) : au démarrage, puis toutes les 5 minutes.
+    Future.delayed(const Duration(seconds: 10), () => SyncService().autoSync().catchError((_) => null));
+    _autoSyncTimer = Timer.periodic(const Duration(minutes: 5), (_) {
+      SyncService().autoSync().catchError((_) => null);
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Future.delayed(const Duration(seconds: 2), () {
         if (mounted) offerCampaignResume(context);
@@ -254,6 +261,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void dispose() {
     _scheduler.stop();
+    _autoSyncTimer?.cancel();
     super.dispose();
   }
 
