@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
+import 'net_utils.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/email_account.dart';
 
@@ -103,7 +104,7 @@ class GmailAuthService {
         'grant_type': 'authorization_code',
         'redirect_uri': redirectUri,
       },
-    );
+    ).timeout(networkTimeout);
 
     if (tokenResponse.statusCode != 200) {
       throw Exception('Échec de la connexion Google : ${tokenResponse.body}');
@@ -122,7 +123,7 @@ class GmailAuthService {
     final userInfoResponse = await http.get(
       Uri.parse(_userInfoEndpoint),
       headers: {'Authorization': 'Bearer $accessToken'},
-    );
+    ).timeout(networkTimeout);
     final userInfo = jsonDecode(userInfoResponse.body) as Map<String, dynamic>;
     final email = userInfo['email'] as String;
 
@@ -141,15 +142,16 @@ class GmailAuthService {
   /// connexion (cas fréquent tant que l'app Google reste en mode "Test" :
   /// la connexion expire automatiquement au bout de 7 jours).
   Future<EmailAccount> refreshAccessToken(EmailAccount account) async {
-    final response = await http.post(
-      Uri.parse(_tokenEndpoint),
-      body: {
-        'client_id': _clientId,
-        'client_secret': _clientSecret,
-        'refresh_token': account.refreshToken,
-        'grant_type': 'refresh_token',
-      },
-    );
+    // Délai maximum + 3 essais : un renouvellement qui ne répond pas ne doit jamais figer une campagne.
+    final response = await withRetry(() => http.post(
+          Uri.parse(_tokenEndpoint),
+          body: {
+            'client_id': _clientId,
+            'client_secret': _clientSecret,
+            'refresh_token': account.refreshToken,
+            'grant_type': 'refresh_token',
+          },
+        ).timeout(networkTimeout));
 
     if (response.statusCode != 200) {
       if (response.body.contains('invalid_grant')) {

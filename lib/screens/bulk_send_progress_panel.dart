@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import '../models/queue_email_item.dart';
 import '../services/bulk_send_queue_service.dart';
@@ -130,6 +131,16 @@ class _BulkSendProgressPanelState extends State<BulkSendProgressPanel> {
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                if (q.isRunning)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      Platform.isAndroid
+                          ? 'Gardez l\'application ouverte et l\'écran allumé jusqu\'à la fin de l\'envoi.'
+                          : 'Ne fermez pas le logiciel pendant l\'envoi : le PC reste éveillé tant qu\'il tourne.',
+                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
                     ),
                   ),
                 if (q.isRunning && q.quotaWaitUntil != null)

@@ -74,7 +74,7 @@ class SmtpSendService {
       }
 
       if (connection != null) {
-        await connection.send(message);
+        await connection.send(message).timeout(const Duration(seconds: 90));
       } else {
         await send(message, _serverFor(account), timeout: const Duration(seconds: 60));
       }

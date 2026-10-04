@@ -36,7 +36,7 @@ class DeliverabilityService {
         queryParameters: {'q': query, 'maxResults': '200'},
       ),
       headers: headers,
-    );
+    ).timeout(const Duration(seconds: 30));
     if (listResp.statusCode != 200) {
       throw Exception('Lecture de la boîte impossible (${listResp.statusCode}) : ${listResp.body}');
     }
@@ -54,7 +54,7 @@ class DeliverabilityService {
           },
         ),
         headers: headers,
-      );
+      ).timeout(const Duration(seconds: 30));
       if (resp.statusCode != 200) continue;
       final data = jsonDecode(resp.body) as Map<String, dynamic>;
       final hdrs = ((data['payload']?['headers'] as List<dynamic>?) ?? [])

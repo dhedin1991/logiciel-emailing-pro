@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 import 'bulk_send_queue_service.dart';
 
 class SendJob {
@@ -20,6 +22,21 @@ class SendJobsManager extends ChangeNotifier {
   static final instance = SendJobsManager._();
 
   final List<SendJob> jobs = [];
+  bool _awake = false;
+
+  /// Tant qu'une campagne tourne, on empêche la mise en veille (PC et téléphone) :
+  /// une veille interrompt l'envoi sans prévenir.
+  @override
+  void notifyListeners() {
+    final shouldStayAwake = jobs.any((j) => j.queue.isRunning);
+    if (shouldStayAwake != _awake) {
+      _awake = shouldStayAwake;
+      try {
+        unawaited(shouldStayAwake ? WakelockPlus.enable() : WakelockPlus.disable());
+      } catch (_) {}
+    }
+    super.notifyListeners();
+  }
 
   void addJob(SendJob job) {
     jobs.add(job);

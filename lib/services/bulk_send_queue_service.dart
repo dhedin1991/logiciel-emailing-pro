@@ -204,6 +204,7 @@ class BulkSendQueueService extends ChangeNotifier {
           if (account.provider != 'gmail' && _smtpConnection == null) {
             _smtpConnection = await _dispatchService.openSmtpConnection(account);
           }
+          // Filet de sécurité : si un envoi ne répond jamais, la campagne n'est pas figée.
           await _dispatchService.sendEmail(
             account: account,
             to: item.email,
@@ -218,7 +219,7 @@ class BulkSendQueueService extends ChangeNotifier {
             extraHeaders: {
               'List-Unsubscribe': '<mailto:${account.email}?subject=Desinscription>',
             },
-          );
+          ).timeout(const Duration(minutes: 3));
 
           item.status = QueueItemStatus.verifying;
           _notifyThrottled();

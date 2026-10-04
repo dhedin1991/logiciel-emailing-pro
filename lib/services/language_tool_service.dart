@@ -31,7 +31,7 @@ class LanguageToolService {
       Uri.parse(_endpoint),
       headers: {'Content-Type': 'application/x-www-form-urlencoded'},
       body: {'text': text, 'language': language},
-    );
+    ).timeout(const Duration(seconds: 20));
 
     if (response.statusCode != 200) {
       throw Exception('Service de correction indisponible pour le moment.');

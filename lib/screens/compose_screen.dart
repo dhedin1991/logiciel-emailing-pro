@@ -662,6 +662,69 @@ class _ComposeScreenState extends State<ComposeScreen> {
     return invalid.isEmpty ? null : invalid.join(', ');
   }
 
+  /// Envoie le message tel quel (signature, mise en forme) à l'adresse du compte
+  /// expéditeur, pour le voir exactement comme le recevra un destinataire.
+  Future<void> _sendTestToSelf() async {
+    if (_selectedAccount == null) {
+      setState(() {
+        _statusMessage = 'Choisissez d\'abord un compte expéditeur.';
+        _statusIsError = true;
+      });
+      return;
+    }
+    if (_bodyController.text.trim().isEmpty) {
+      setState(() {
+        _statusMessage = 'Le message est vide : rien à tester.';
+        _statusIsError = true;
+      });
+      return;
+    }
+    // Aperçu avec le premier contact sélectionné (si envoi en masse) pour tester {{nom}} etc.
+    var subject = _subjectController.text.trim();
+    var body = _bodyController.text;
+    var htmlText = _richHtml();
+    if (_bulkMode) {
+      final first = _contacts.where((c) => _selectedContactIds.contains(c.id) && !_isUnsubscribed(c)).firstOrNull;
+      if (first != null) {
+        subject = _personalize(subject, first);
+        body = _personalize(body, first);
+        if (htmlText != null) {
+          final item = QueueEmailItem(contactId: first.id, name: first.name, email: first.email, company: first.company);
+          htmlText = _personalizeItemHtml(htmlText, item);
+        }
+      }
+    }
+    final composed = composeBody(body, _selectedSignature, bodyHtml: htmlText);
+    setState(() {
+      _sending = true;
+      _statusMessage = null;
+    });
+    try {
+      await _sendService.sendEmail(
+        account: _selectedAccount!,
+        to: _selectedAccount!.email,
+        subject: '[TEST] $subject',
+        body: composed.text,
+        htmlBody: composed.html,
+        attachmentPaths: List.of(_attachmentPaths),
+      );
+      if (!mounted) return;
+      setState(() {
+        _statusMessage = 'Test envoyé à ${_selectedAccount!.email} : vérifiez votre boîte de réception (et les indésirables).';
+        _statusIsError = false;
+        _counterTick++;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _statusMessage = 'Échec du test : $e';
+        _statusIsError = true;
+      });
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
   Future<void> _sendSingle() async {
     if (_toController.text.trim().isEmpty) {
       setState(() {
@@ -1242,6 +1305,15 @@ class _ComposeScreenState extends State<ComposeScreen> {
                   label: const Text('Charger'),
                 ),
               ],
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _sending ? null : _sendTestToSelf,
+                icon: const Icon(Icons.mark_email_read_outlined),
+                label: const Text('M\'envoyer un test (à moi-même)'),
+              ),
             ),
           ],
         ),

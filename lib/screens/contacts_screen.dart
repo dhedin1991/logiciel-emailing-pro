@@ -173,7 +173,14 @@ class _ContactsScreenState extends State<ContactsScreen> {
         if (mounted) setState(() => _importing = false);
         return;
       }
-      final imported = await _importService.importFromFile(result.files.single.path!);
+      final report = await _importService.importFromFileDetailed(result.files.single.path!);
+      if (!mounted) return;
+      final proceed = await _confirmImport(report);
+      if (proceed != true) {
+        if (mounted) setState(() => _importing = false);
+        return;
+      }
+      final imported = report.contacts;
       final added = await _storage.addContacts(imported);
       await ImportHistoryStorage().add(ImportLogEntry(
         id: _uuid.v4(),
@@ -197,6 +204,52 @@ class _ContactsScreenState extends State<ContactsScreen> {
     } finally {
       if (mounted) setState(() => _importing = false);
     }
+  }
+
+  /// Aperçu avant import : adresses valides, lignes refusées (avec la raison) et doublons.
+  Future<bool?> _confirmImport(ImportResult report) {
+    final shown = report.rejected.take(15).toList();
+    return showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Aperçu de l\'import'),
+        content: SizedBox(
+          width: 520,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${report.contacts.length} adresse(s) valide(s) sur ${report.totalRows} ligne(s).',
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                if (report.rejected.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text('${report.rejected.length} ligne(s) refusée(s) '
+                      '(dont ${report.duplicatesInFile} doublon(s) dans le fichier) :'),
+                  const SizedBox(height: 6),
+                  for (final r in shown)
+                    Text('• ligne ${r.line} : ${r.value}  —  ${r.reason}', style: const TextStyle(fontSize: 12)),
+                  if (report.rejected.length > shown.length)
+                    Text('… et ${report.rejected.length - shown.length} autre(s).', style: const TextStyle(fontSize: 12)),
+                ],
+                const SizedBox(height: 10),
+                const Text(
+                  'Les adresses déjà présentes dans vos contacts ne seront pas ajoutées une seconde fois.',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
+          FilledButton(
+            onPressed: report.contacts.isEmpty ? null : () => Navigator.pop(context, true),
+            child: Text('Importer ${report.contacts.length} contact(s)'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _showContactDialog({Contact? existing}) async {

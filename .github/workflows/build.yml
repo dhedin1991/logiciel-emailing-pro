@@ -196,6 +196,8 @@ jobs:
           path = "android/app/src/main/AndroidManifest.xml"
           with open(path, encoding="utf-8") as f:
               m = f.read()
+          if "android.permission.WAKE_LOCK" not in m:
+              m = m.replace("<application", '<uses-permission android:name="android.permission.WAKE_LOCK"/>\n    <application', 1)
           if "android.permission.INTERNET" not in m:
               m = m.replace("<application", '<uses-permission android:name="android.permission.INTERNET"/>\n    <application', 1)
           if "android:usesCleartextTraffic" not in m:

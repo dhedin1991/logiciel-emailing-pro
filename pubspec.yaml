@@ -26,6 +26,7 @@ dependencies:
   flutter_quill: ^11.4.0
   vsc_quill_delta_to_html: ^1.0.5
   encrypt: ^5.0.3
+  wakelock_plus: ^1.2.8
 
 dev_dependencies:
   flutter_test:
