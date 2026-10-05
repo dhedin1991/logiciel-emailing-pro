@@ -132,7 +132,11 @@ class _FollowUpDialogState extends State<_FollowUpDialog> {
                             contentPadding: EdgeInsets.zero,
                             value: c,
                             groupValue: _chosen,
-                            onChanged: _computing ? null : _compute,
+                            onChanged: _computing
+                                ? null
+                                : (v) {
+                                    if (v != null) _compute(v);
+                                  },
                             title: Text(c.subject.isEmpty ? '(sans objet)' : c.subject, maxLines: 1, overflow: TextOverflow.ellipsis),
                             subtitle: Text('${_date(c.day)} — ${c.entries.length} destinataires'),
                           ),
