@@ -150,3 +150,57 @@ class SyncMerge {
   }) =>
       {for (final i in items) idOf(i): itemHash(normalize == null ? i : normalize(i))};
 }
+
+class DedupeResult {
+  final List<Map<String, dynamic>> items;
+
+  /// ancien identifiant -> identifiant conservé
+  final Map<String, String> idMap;
+  const DedupeResult(this.items, this.idMap);
+}
+
+bool _isEmptyValue(dynamic v) => v == null || (v is String && v.trim().isEmpty) || (v is List && v.isEmpty);
+
+/// Fusionne les contacts qui ont la même adresse e-mail mais des identifiants différents
+/// (cas typique après avoir ajouté le même contact sur deux appareils). Le survivant est
+/// toujours celui dont l'identifiant est le plus petit : les deux appareils font le même choix.
+DedupeResult dedupeContactsByEmail(List<Map<String, dynamic>> items) {
+  final groups = <String, List<Map<String, dynamic>>>{};
+  for (final i in items) {
+    final key = ((i['email'] as String?) ?? '').trim().toLowerCase();
+    groups.putIfAbsent(key.isEmpty ? '\u0000${i['id']}' : key, () => []).add(i);
+  }
+  final idMap = <String, String>{};
+  final out = <Map<String, dynamic>>[];
+  for (final group in groups.values) {
+    if (group.length == 1) {
+      out.add(group.first);
+      continue;
+    }
+    group.sort((a, b) => (a['id'] as String).compareTo(b['id'] as String));
+    final survivor = Map<String, dynamic>.from(group.first);
+    for (final other in group.skip(1)) {
+      idMap[other['id'] as String] = survivor['id'] as String;
+      for (final e in other.entries) {
+        if (e.key == 'id') continue;
+        if (_isEmptyValue(survivor[e.key]) && !_isEmptyValue(e.value)) {
+          survivor[e.key] = e.value;
+        } else if (e.value is List && survivor[e.key] is List) {
+          final merged = <dynamic>{...(survivor[e.key] as List), ...(e.value as List)}.toList();
+          survivor[e.key] = merged;
+        }
+      }
+    }
+    out.add(survivor);
+  }
+  return DedupeResult(out, idMap);
+}
+
+/// Remplace dans les listes de contacts les identifiants fusionnés par celui conservé.
+List<Map<String, dynamic>> remapListContactIds(List<Map<String, dynamic>> lists, Map<String, String> idMap) {
+  if (idMap.isEmpty) return lists;
+  return lists.map((l) {
+    final ids = ((l['contactIds'] as List<dynamic>?) ?? const []).map((x) => idMap[x] ?? x as String).toSet().toList();
+    return {...l, 'contactIds': ids};
+  }).toList();
+}

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../services/language_tool_service.dart';
 import '../services/message_analysis_service.dart';
 
@@ -30,6 +31,8 @@ class _AnalysisDialogState extends State<_AnalysisDialog> {
   String? _error;
   List<LanguageToolMatch> _matches = [];
   MessageAnalysisResult? _result;
+  bool _needsConsent = false;
+  static const _consentKey = 'languagetool_ok';
 
   @override
   void initState() {
@@ -41,18 +44,31 @@ class _AnalysisDialogState extends State<_AnalysisDialog> {
     final result = _analysisService.analyze(subject: widget.subject, body: widget.body);
     List<LanguageToolMatch> matches = [];
     String? error;
-    try {
-      matches = await _languageTool.checkText('${widget.subject}\n\n${widget.body}');
-    } catch (e) {
-      error = 'Correction orthographe/grammaire indisponible pour le moment (service externe injoignable).';
+    // Le texte du message n'est envoyé à un service externe (languagetool.org)
+    // qu'avec l'accord explicite de l'utilisateur.
+    final consent = (await const FlutterSecureStorage().read(key: _consentKey)) == 'true';
+    if (consent) {
+      try {
+        matches = await _languageTool.checkText('${widget.subject}\n\n${widget.body}');
+      } catch (e) {
+        error = 'Correction orthographe/grammaire indisponible pour le moment (service externe injoignable).';
+      }
     }
     if (!mounted) return;
     setState(() {
       _result = result;
       _matches = matches;
       _error = error;
+      _needsConsent = !consent;
       _loading = false;
     });
+  }
+
+  Future<void> _enableSpellcheck() async {
+    await const FlutterSecureStorage().write(key: _consentKey, value: 'true');
+    if (!mounted) return;
+    setState(() => _loading = true);
+    await _run();
   }
 
   Color _scoreColor(int score, {bool inverse = false}) {
@@ -110,6 +126,30 @@ class _AnalysisDialogState extends State<_AnalysisDialog> {
                     const SizedBox(height: 16),
                     Text('Orthographe et grammaire', style: Theme.of(context).textTheme.titleSmall),
                     const SizedBox(height: 6),
+                    if (_needsConsent)
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        margin: const EdgeInsets.only(bottom: 8),
+                        decoration: BoxDecoration(
+                          color: Colors.orange.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Correction orthographique désactivée : pour la faire, le texte de votre message '
+                              'doit être envoyé au service externe languagetool.org. Ne l\'activez pas pour des messages confidentiels.',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                            const SizedBox(height: 6),
+                            OutlinedButton(
+                              onPressed: _enableSpellcheck,
+                              child: const Text('Activer la correction orthographique'),
+                            ),
+                          ],
+                        ),
+                      ),
                     if (_error != null)
                       Text(_error!, style: const TextStyle(color: Colors.red))
                     else if (_matches.isEmpty)

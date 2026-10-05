@@ -4,6 +4,8 @@ import 'account_storage.dart';
 import 'email_dispatch_service.dart';
 import 'scheduled_email_storage.dart';
 import 'log_service.dart';
+import 'campaign_launcher.dart';
+import 'scheduled_campaign_service.dart';
 
 /// Vérifie régulièrement (tant que l'application est ouverte) si des
 /// e-mails programmés doivent être envoyés, et les envoie automatiquement.
@@ -63,6 +65,16 @@ class SchedulerService {
       final scheduledEmails = await _storage.loadAll();
       final accounts = await _accountStorage.loadAccounts();
       final now = DateTime.now();
+
+      // Campagnes d'envoi en masse programmées dont l'heure est venue.
+      for (final campaign in await ScheduledCampaignService().takeDue()) {
+        try {
+          await launchCampaign(campaign.state);
+          await LogService().log('Campagne programmée lancée : ${campaign.label}');
+        } catch (e) {
+          await LogService().log('Campagne programmée NON lancée (${campaign.label}) : $e');
+        }
+      }
 
       for (final email in scheduledEmails) {
         if (email.sent || email.sendAt.isAfter(now)) continue;

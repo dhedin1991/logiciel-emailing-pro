@@ -1,9 +1,13 @@
+import 'dart:convert';
 import 'dart:io' show Platform;
+import 'dart:typed_data';
+import 'package:csv/csv.dart';
 import 'package:flutter/material.dart';
 import '../models/queue_email_item.dart';
 import '../services/bulk_send_queue_service.dart';
 import '../services/deliverability_service.dart';
 import '../services/contact_storage.dart';
+import '../services/file_save_util.dart';
 
 String _statusIcon(QueueItemStatus status) {
   switch (status) {
@@ -237,6 +241,12 @@ class _BulkSendProgressPanelState extends State<BulkSendProgressPanel> {
                 icon: const Icon(Icons.replay),
                 label: Text('Réessayer les échecs (${q.failedCount})'),
               ),
+            if (!q.isRunning && q.totalCount > 0)
+              TextButton.icon(
+                onPressed: () => _exportCsv(context, q),
+                icon: const Icon(Icons.download_outlined),
+                label: const Text('Exporter le résultat (CSV)'),
+              ),
             if (!q.isRunning && q.sentCount > 0 && q.lastAccount?.provider == 'gmail')
               TextButton.icon(
                 onPressed: () => _checkDeliverability(context, q),
@@ -248,6 +258,50 @@ class _BulkSendProgressPanelState extends State<BulkSendProgressPanel> {
         );
       },
     );
+  }
+
+  String _statusLabel(QueueItemStatus s) {
+    switch (s) {
+      case QueueItemStatus.sent:
+        return 'Envoyé';
+      case QueueItemStatus.failed:
+        return 'Échec';
+      case QueueItemStatus.cancelled:
+        return 'Annulé';
+      case QueueItemStatus.waiting:
+        return 'En attente';
+      default:
+        return 'En cours';
+    }
+  }
+
+  Future<void> _exportCsv(BuildContext context, BulkSendQueueService q) async {
+    final rows = <List<dynamic>>[
+      ['Adresse', 'Nom', 'Statut', 'Tentatives', 'Erreur', 'Heure d\'envoi'],
+      for (final i in q.items)
+        [
+          i.email,
+          i.name,
+          _statusLabel(i.status),
+          i.attempts,
+          i.lastError ?? '',
+          i.sentAt == null ? '' : i.sentAt!.toIso8601String().replaceFirst('T', ' ').split('.').first,
+        ],
+    ];
+    // Séparateur « ; » et BOM UTF-8 : s'ouvre correctement dans Excel en français.
+    final text = const ListToCsvConverter(fieldDelimiter: ';', eol: '\r\n').convert(rows);
+    final bytes = Uint8List.fromList([0xEF, 0xBB, 0xBF, ...utf8.encode(text)]);
+    final now = DateTime.now();
+    final name = 'resultat-campagne-${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}.csv';
+    final path = await saveBytesWithPicker(
+      dialogTitle: 'Enregistrer le résultat de la campagne',
+      fileName: name,
+      bytes: bytes,
+      allowedExtensions: ['csv'],
+    );
+    if (path != null && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Résultat enregistré : $path')));
+    }
   }
 
   Future<void> _checkDeliverability(BuildContext context, BulkSendQueueService q) async {

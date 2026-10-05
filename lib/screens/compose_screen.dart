@@ -6,6 +6,12 @@ import 'package:flutter_quill/flutter_quill.dart';
 import 'package:vsc_quill_delta_to_html/vsc_quill_delta_to_html.dart';
 import '../widgets/rich_body_editor.dart';
 import '../widgets/deliverability_help_dialog.dart';
+import '../widgets/pre_send_dialog.dart';
+import '../widgets/unsubscribe_dialog.dart';
+import '../widgets/follow_up_dialog.dart';
+import '../widgets/scheduled_campaigns_dialog.dart';
+import '../services/pre_send_checks.dart';
+import '../services/scheduled_campaign_service.dart';
 import '../widgets/daily_send_counter.dart';
 import '../services/campaign_recovery_service.dart';
 import 'package:file_picker/file_picker.dart';
@@ -603,6 +609,22 @@ class _ComposeScreenState extends State<ComposeScreen> {
       });
       return;
     }
+    // Contrôles avant envoi : pièces jointes, variables, objet, liens...
+    final recipientsForChecks = _bulkMode
+        ? _contacts.where((c) => _selectedContactIds.contains(c.id) && !_isUnsubscribed(c)).toList()
+        : <Contact>[];
+    final issues = await PreSendChecks.run(
+      subject: _subjectController.text,
+      body: _bodyController.text,
+      attachmentPaths: List.of(_attachmentPaths),
+      recipients: recipientsForChecks,
+      bulk: _bulkMode,
+    );
+    if (issues.isNotEmpty) {
+      if (!mounted) return;
+      final go = await showPreSendChecks(context, issues);
+      if (!go) return;
+    }
     if (_bulkMode) {
       final recipients = _contacts.where((c) => _selectedContactIds.contains(c.id)).toList();
       final emailCounts = <String, int>{};
@@ -660,6 +682,22 @@ class _ComposeScreenState extends State<ComposeScreen> {
     final addresses = rawList.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty);
     final invalid = addresses.where((e) => !_emailRegex.hasMatch(e)).toList();
     return invalid.isEmpty ? null : invalid.join(', ');
+  }
+
+  Future<void> _startFollowUp() async {
+    if (_selectedAccount == null) return;
+    final r = await showFollowUp(context, _selectedAccount!);
+    if (r == null || !mounted) return;
+    setState(() {
+      _bulkMode = true;
+      _selectedContactIds
+        ..clear()
+        ..addAll(r.contactIds);
+      _subjectController.text = r.subject;
+      _statusMessage = 'Relance préparée : ${r.contactIds.length} contact(s) sélectionné(s). '
+          'Rédigez un message court, différent du premier, puis envoyez.';
+      _statusIsError = false;
+    });
   }
 
   /// Envoie le message tel quel (signature, mise en forme) à l'adresse du compte
@@ -843,6 +881,48 @@ class _ComposeScreenState extends State<ComposeScreen> {
     final maxDelay = _randomDelay ? (int.tryParse(_maxDelayController.text.trim()) ?? minDelay) : minDelay;
     final retries = int.tryParse(_retriesController.text.trim()) ?? 1;
     final hourlyCap = (int.tryParse(_hourlyCapController.text.trim()) ?? 100).clamp(0, 100000);
+
+    // Campagne programmée : enregistrée, elle partira à l'heure choisie (logiciel ouvert).
+    if (_scheduledFor != null) {
+      final when = _scheduledFor!;
+      final plannedSignature = _selectedSignature;
+      await ScheduledCampaignService().add(ScheduledCampaign(
+        id: const Uuid().v4(),
+        sendAt: when,
+        label: '${_selectedAccount!.email} — ${recipients.length} destinataire(s)'
+            '${_subjectController.text.trim().isEmpty ? '' : ' — ${_subjectController.text.trim()}'}',
+        state: CampaignState(
+          accountEmail: _selectedAccount!.email,
+          subjectTemplate: _subjectController.text,
+          bodyTemplate: _bodyController.text,
+          htmlBodyTemplate: _richHtml(),
+          signatureId: plannedSignature?.id,
+          attachmentPaths: List.of(_attachmentPaths),
+          minDelayMs: minDelay,
+          maxDelayMs: maxDelay,
+          maxRetries: retries,
+          maxPerHour: hourlyCap,
+          totalCount: recipients.length,
+          remainingContactIds: recipients.map((c) => c.id).toList(),
+          startedAt: when,
+        ),
+      ));
+      if (!mounted) return;
+      setState(() {
+        _statusMessage = 'Campagne programmée le ${when.day}/${when.month}/${when.year} à '
+            '${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')} '
+            '(${recipients.length} destinataires). Le logiciel doit être ouvert à ce moment-là.';
+        _statusIsError = false;
+        _selectedContactIds.clear();
+        _subjectController.clear();
+        _setBody('');
+        _attachmentPaths.clear();
+        _scheduledFor = null;
+        _recurrence = null;
+      });
+      await _discardCurrentDraft();
+      return;
+    }
 
     final queue = BulkSendQueueService();
     queue.configure(contacts: recipients, minDelayMs: minDelay, maxDelayMs: maxDelay, maxRetries: retries, maxPerHour: hourlyCap);
@@ -1113,6 +1193,23 @@ class _ComposeScreenState extends State<ComposeScreen> {
                     : () => showDeliverabilityHelp(context, _selectedAccount!),
                 icon: const Icon(Icons.shield_outlined),
                 label: const Text('Conseils de délivrabilité (SPF, DKIM, DMARC)'),
+              ),
+              if (_selectedAccount?.provider == 'gmail') ...[
+                TextButton.icon(
+                  onPressed: () => showUnsubscribeScan(context, _selectedAccount!),
+                  icon: const Icon(Icons.unsubscribe_outlined),
+                  label: const Text('Traiter les désinscriptions'),
+                ),
+                TextButton.icon(
+                  onPressed: _startFollowUp,
+                  icon: const Icon(Icons.reply_all),
+                  label: const Text('Relancer les non-répondants'),
+                ),
+              ],
+              TextButton.icon(
+                onPressed: () => showScheduledCampaigns(context),
+                icon: const Icon(Icons.event_note_outlined),
+                label: const Text('Campagnes programmées'),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

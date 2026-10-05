@@ -7,6 +7,7 @@ String idOf(Map<String, dynamic> m) => m['id'] as String;
 Map<String, String> baseOf(List<Map<String, dynamic>> l) => SyncMerge.baseOf(l, idOf);
 
 void main() {
+  dedupeTests();
   test('première synchro : réunion sans aucune suppression', () {
     final r = SyncMerge.merge(
       local: [c('1', 'A'), c('2', 'B')],
@@ -83,5 +84,26 @@ void main() {
     expect(enc.contains('secret'), isFalse);
     expect(await BackupCrypto.decryptSync(enc, 'code-de-synchro-1234567890'), contains('smtpPassword'));
     expect(() => BackupCrypto.decryptSync(enc, 'autre-code-0000000000000000'), throwsA(isA<BackupWrongPassphrase>()));
+  });
+}
+
+void dedupeTests() {
+  test('doublons de contacts par adresse : un seul survivant, listes remappées', () {
+    final items = [
+      {'id': 'b', 'email': 'A@x.fr', 'name': '', 'phone': '01', 'tags': ['x']},
+      {'id': 'a', 'email': 'a@x.fr', 'name': 'Anna', 'phone': '', 'tags': ['y']},
+      {'id': 'c', 'email': 'c@x.fr', 'name': 'Carl', 'phone': '', 'tags': <String>[]},
+    ];
+    final r = dedupeContactsByEmail(items);
+    expect(r.items.length, 2);
+    final survivor = r.items.firstWhere((i) => i['id'] == 'a');
+    expect(survivor['name'], 'Anna');
+    expect(survivor['phone'], '01');
+    expect((survivor['tags'] as List).toSet(), {'x', 'y'});
+    expect(r.idMap, {'b': 'a'});
+    final lists = remapListContactIds([
+      {'id': 'L', 'contactIds': ['b', 'c']}
+    ], r.idMap);
+    expect(lists.single['contactIds'], ['a', 'c']);
   });
 }

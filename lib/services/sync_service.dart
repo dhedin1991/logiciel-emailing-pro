@@ -228,11 +228,19 @@ class SyncService {
       final code = await getOrCreateSyncCode();
       final base = await _readBase();
       var anySuccess = false;
+      final contactIdRemap = <String, String>{};
 
       for (final c in _collections(withAccounts)) {
         try {
-          final local = await c.load();
-          final remote = await _pullList(c);
+          var local = await c.load();
+          var remote = await _pullList(c);
+          var forceSave = false;
+          if (c.type == 'contactLists' && contactIdRemap.isNotEmpty) {
+            // des contacts en double ont été fusionnés : les listes pointent vers le contact conservé
+            local = remapListContactIds(local, contactIdRemap);
+            if (remote != null) remote = remapListContactIds(remote, contactIdRemap);
+            forceSave = true;
+          }
           final baseMap = (base[c.type] as Map?)?.map((k, v) => MapEntry('$k', '$v'));
           final out = SyncMerge.merge(
             local: local,
@@ -245,15 +253,24 @@ class SyncService {
             report.warnings.add('${c.label} : ${out.warning}');
             continue;
           }
-          if (out.changedLocal) await c.save(out.items);
+          var items = out.items;
+          if (c.type == 'contacts') {
+            final dd = dedupeContactsByEmail(items);
+            if (dd.idMap.isNotEmpty) {
+              items = dd.items;
+              contactIdRemap.addAll(dd.idMap);
+              forceSave = true;
+            }
+          }
+          if (out.changedLocal || forceSave) await c.save(items);
 
-          final merged = SyncMerge.baseOf(out.items, c.idOf, normalize: c.normalize);
+          final merged = SyncMerge.baseOf(items, c.idOf, normalize: c.normalize);
           final remoteHashes = remote == null
               ? null
               : SyncMerge.baseOf(remote, c.idOf, normalize: c.normalize);
           final needPush = remoteHashes == null || !_sameHashes(remoteHashes, merged);
           if (needPush) {
-            final list = out.items.map((e) => c.normalize == null ? e : c.normalize!(e)).toList();
+            final list = items.map((e) => c.normalize == null ? e : c.normalize!(e)).toList();
             dynamic payload = list;
             if (c.encrypted) {
               payload = jsonDecode(await BackupCrypto.encryptSync(jsonEncode(list), code));
@@ -268,7 +285,7 @@ class SyncService {
           if (out.updated > 0) parts.add('${out.updated} mis à jour');
           if (out.removed > 0) parts.add('${out.removed} supprimé(s)');
           if (needPush) parts.add('envoyé');
-          report.lines.add('${c.label} : ${parts.isEmpty ? 'à jour (${out.items.length})' : parts.join(', ')}');
+          report.lines.add('${c.label} : ${parts.isEmpty ? 'à jour (${items.length})' : parts.join(', ')}');
         } catch (e) {
           report.errors.add('${c.label} : ${friendlySyncError(e)}');
           await LogService().log('Synchro (${c.type}) : échec : $e');
