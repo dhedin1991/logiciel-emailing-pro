@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/biometric_service.dart';
 import '../services/app_auth_service.dart';
 import '../widgets/password_field.dart';
 
@@ -16,6 +17,26 @@ class _SecurityScreenState extends State<SecurityScreen> {
   final _confirmController = TextEditingController();
   String? _statusMessage;
   bool _statusIsError = false;
+  final _biometric = BiometricService();
+  bool _biometricSupported = false;
+  bool _biometricEnabled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBiometric();
+  }
+
+  Future<void> _loadBiometric() async {
+    final supported = await _biometric.isSupported();
+    final enabled = supported && await _biometric.isEnabled();
+    if (mounted) {
+      setState(() {
+        _biometricSupported = supported;
+        _biometricEnabled = enabled;
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -113,6 +134,21 @@ class _SecurityScreenState extends State<SecurityScreen> {
                   ],
                 ),
               ),
+              if (_biometricSupported) ...[
+                const SizedBox(height: 12),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.fingerprint),
+                  title: const Text('Déverrouiller avec l\'empreinte'),
+                  subtitle: const Text('Le mot de passe reste toujours possible.'),
+                  value: _biometricEnabled,
+                  onChanged: (v) async {
+                    if (v && !await _biometric.authenticate()) return; // il faut réussir une première fois
+                    await _biometric.setEnabled(v);
+                    setState(() => _biometricEnabled = v);
+                  },
+                ),
+              ],
               const SizedBox(height: 20),
               TextField(
                 controller: _usernameController,

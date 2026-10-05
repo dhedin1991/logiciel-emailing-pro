@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
+import 'foreground_keepalive.dart';
 import 'bulk_send_queue_service.dart';
 
 class SendJob {
@@ -29,11 +30,19 @@ class SendJobsManager extends ChangeNotifier {
   @override
   void notifyListeners() {
     final shouldStayAwake = jobs.any((j) => j.queue.isRunning);
+    final running = jobs.where((j) => j.queue.isRunning).toList();
+    final progress = running.isEmpty
+        ? ''
+        : '${running.fold<int>(0, (n, j) => n + j.queue.sentCount)} envoyé(s) sur '
+            '${running.fold<int>(0, (n, j) => n + j.queue.totalCount)}';
     if (shouldStayAwake != _awake) {
       _awake = shouldStayAwake;
       try {
         unawaited(shouldStayAwake ? WakelockPlus.enable() : WakelockPlus.disable());
+        unawaited(shouldStayAwake ? ForegroundKeepAlive.start(progress) : ForegroundKeepAlive.stop());
       } catch (_) {}
+    } else if (shouldStayAwake) {
+      unawaited(ForegroundKeepAlive.update(progress));
     }
     super.notifyListeners();
   }

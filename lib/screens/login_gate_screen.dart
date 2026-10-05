@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/biometric_service.dart';
 import '../services/app_auth_service.dart';
 import '../widgets/password_field.dart';
 
@@ -16,6 +17,8 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
 
   bool _loading = true;
   bool _hasCredentials = false;
+  final _biometric = BiometricService();
+  bool _biometricReady = false;
   bool _authenticated = false;
   String? _savedUsername;
 
@@ -56,7 +59,15 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _passwordFocusNode.requestFocus();
       });
+      final ready = await _biometric.isSupported() && await _biometric.isEnabled();
+      if (mounted) setState(() => _biometricReady = ready);
+      if (ready) _unlockWithFingerprint();
     }
+  }
+
+  Future<void> _unlockWithFingerprint() async {
+    final ok = await _biometric.authenticate();
+    if (ok && mounted) setState(() => _authenticated = true);
   }
 
   Future<void> _createCredentials() async {
@@ -192,6 +203,15 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
                     border: const OutlineInputBorder(),
                     onSubmitted: (_) => _submitting ? null : _login(),
                   ),
+                  if (_biometricReady)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: OutlinedButton.icon(
+                        onPressed: _unlockWithFingerprint,
+                        icon: const Icon(Icons.fingerprint),
+                        label: const Text('Utiliser l\'empreinte'),
+                      ),
+                    ),
                 ] else ...[
                   TextField(
                     controller: _usernameController,
