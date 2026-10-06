@@ -137,6 +137,18 @@ jobs:
           name: build-logs-windows
           path: build-logs-windows.txt
 
+      - name: Publier le log d'échec Windows dans la release
+        if: failure()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP "erreurs-windows.txt"
+          $hits = Select-String -Path build-logs-windows.txt -Pattern "error" -Context 2,4 | Select-Object -First 60 | Out-String
+          if ($hits.Length -lt 20) { $hits = (Get-Content build-logs-windows.txt -Tail 80) -join "`n" }
+          Set-Content -Path $out -Value $hits
+          gh release upload latest $out --clobber --repo $env:GITHUB_REPOSITORY
+
       - name: Publier le build Windows dans la release "latest"
         if: success()
         shell: pwsh
