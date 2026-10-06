@@ -296,10 +296,25 @@ jobs:
                   print(f"Modifie: {path}")
           PYEOF
 
-      - name: Restaurer la clé de signature stable
+      - name: Restaurer la clé de signature stable (obligatoire)
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
         run: |
+          if [ -z "$KS_B64" ]; then
+            echo "::error::Le secret ANDROID_KEYSTORE_B64 est absent : sans clé stable, l'application ne pourrait pas se mettre à jour sur le téléphone sans perdre ses données."
+            exit 1
+          fi
           mkdir -p ~/.android
-          echo "${{ secrets.DEBUG_KEYSTORE_B64 }}" | base64 -d > ~/.android/debug.keystore
+          echo "$KS_B64" | base64 -d > ~/.android/debug.keystore
+          cp ~/.android/debug.keystore "$GITHUB_WORKSPACE/signature-stable.keystore"
+          keytool -list -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey
+          # On force Gradle à signer avec cette clé (le simple dépôt dans ~/.android ne suffisait pas)
+          {
+            echo "android.injected.signing.store.file=$GITHUB_WORKSPACE/signature-stable.keystore"
+            echo "android.injected.signing.store.password=android"
+            echo "android.injected.signing.key.alias=androiddebugkey"
+            echo "android.injected.signing.key.password=android"
+          } >> android/gradle.properties
 
       - name: Générer l'icône de l'application
         run: dart run flutter_launcher_icons
@@ -318,6 +333,20 @@ jobs:
           name: logiciel-emailing-pro-android
           path: build/app/outputs/flutter-apk/app-release.apk
           compression-level: 0
+
+      - name: Vérifier que l'APK est signé avec la clé stable
+        run: |
+          BT=$(ls -d "$ANDROID_SDK_ROOT"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs build/app/outputs/flutter-apk/app-release.apk | tee /tmp/apk-cert.txt
+          EXPECTED=$(keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep "SHA256:" | head -1 | sed 's/.*SHA256: //' | tr -d ': ' | tr 'A-F' 'a-f')
+          ACTUAL=$(grep "certificate SHA-256 digest" /tmp/apk-cert.txt | head -1 | sed 's/.*: //' | tr -d ' ')
+          echo "attendu : $EXPECTED"
+          echo "obtenu  : $ACTUAL"
+          if [ "$EXPECTED" != "$ACTUAL" ]; then
+            echo "::error::L'APK n'est PAS signé avec la clé stable : publication annulée."
+            exit 1
+          fi
+          echo "$ACTUAL" > /tmp/empreinte-signature-android.txt
 
       - name: Conserver le log de build en cas d'échec
         if: failure()
@@ -342,3 +371,4 @@ jobs:
         run: |
           cp build/app/outputs/flutter-apk/app-release.apk /tmp/logiciel-emailing-pro-android.apk
           gh release upload latest /tmp/logiciel-emailing-pro-android.apk --clobber --repo "$GITHUB_REPOSITORY"
+          gh release upload latest /tmp/empreinte-signature-android.txt --clobber --repo "$GITHUB_REPOSITORY"
