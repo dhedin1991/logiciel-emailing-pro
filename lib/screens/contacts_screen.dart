@@ -1,5 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../services/contact_list_storage.dart';
+import '../models/contact_list.dart';
 import 'package:uuid/uuid.dart';
 import '../models/contact.dart';
 import '../models/sent_email_log.dart';
@@ -165,35 +167,85 @@ class _ContactsScreenState extends State<ContactsScreen> {
       _statusMessage = null;
     });
     try {
+      // On peut choisir plusieurs fichiers d'un coup (ex. un par pays) : chaque fichier devient
+      // une liste de contacts portant exactement son nom.
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['csv', 'xlsx', 'txt'],
+        allowMultiple: true,
       );
-      if (result == null || result.files.single.path == null) {
+      final paths = (result?.files ?? []).map((f) => f.path).whereType<String>().toList();
+      if (paths.isEmpty) {
         if (mounted) setState(() => _importing = false);
         return;
       }
-      final report = await _importService.importFromFileDetailed(result.files.single.path!);
+      final files = <_ImportedFile>[];
+      final unreadable = <String>[];
+      for (final path in paths) {
+        try {
+          files.add(_ImportedFile(_listNameFromPath(path), await _importService.importFromFileDetailed(path)));
+        } catch (e) {
+          unreadable.add('${_listNameFromPath(path)} : $e');
+        }
+      }
       if (!mounted) return;
-      final proceed = await _confirmImport(report);
-      if (proceed != true) {
+      if (files.isEmpty) {
+        setState(() {
+          _statusMessage = "Aucun fichier lisible. ${unreadable.join(' ; ')}";
+          _statusIsError = true;
+          _importing = false;
+        });
+        return;
+      }
+      final choice = await _confirmImportFiles(files, unreadable);
+      if (choice == null) {
         if (mounted) setState(() => _importing = false);
         return;
       }
-      final imported = report.contacts;
-      final added = await _storage.addContacts(imported);
+
+      var totalRead = 0;
+      var totalAdded = 0;
+      for (final f in files) {
+        totalRead += f.report.contacts.length;
+        totalAdded += await _storage.addContacts(f.report.contacts);
+      }
+
+      var listsTouched = 0;
+      if (choice) {
+        // Une liste par fichier, au nom du fichier. Les contacts déjà connus (même adresse) y sont rattachés.
+        final all = await _storage.loadContacts();
+        final idByEmail = {for (final c in all) c.email.toLowerCase(): c.id};
+        final listStorage = ContactListStorage();
+        final lists = await listStorage.loadAll();
+        for (final f in files) {
+          if (f.report.contacts.isEmpty || f.listName.isEmpty) continue;
+          final ids = f.report.contacts.map((c) => idByEmail[c.email.toLowerCase()]).whereType<String>().toSet();
+          final index = lists.indexWhere((l) => l.name.trim().toLowerCase() == f.listName.toLowerCase());
+          if (index >= 0) {
+            final merged = {...lists[index].contactIds, ...ids}.toList();
+            lists[index] = ContactList(id: lists[index].id, name: lists[index].name, contactIds: merged);
+          } else {
+            lists.add(ContactList(id: _uuid.v4(), name: f.listName, contactIds: ids.toList()));
+          }
+          listsTouched++;
+        }
+        await listStorage.saveAll(lists);
+      }
+
       await ImportHistoryStorage().add(ImportLogEntry(
         id: _uuid.v4(),
         type: 'contact_import',
         timestamp: DateTime.now(),
-        summary: 'Import contacts : ${imported.length} lu(s), $added nouveau(x) ajouté(s)'
-            ' (${imported.length - added} déjà existant(s))',
+        summary: 'Import contacts : ${files.length} fichier(s), $totalRead lu(s), $totalAdded nouveau(x) ajouté(s)'
+            '${choice ? ', $listsTouched liste(s) créée(s) ou complétée(s)' : ''}',
       ));
       await _loadContacts();
       if (!mounted) return;
       setState(() {
-        _statusMessage = '$added contact(s) ajouté(s) (${imported.length - added} déjà existant(s) ignoré(s)).';
-        _statusIsError = false;
+        _statusMessage = '$totalAdded contact(s) ajouté(s) (${totalRead - totalAdded} déjà existant(s) ignoré(s))'
+            '${choice ? ' — $listsTouched liste(s) au nom des fichiers.' : '.'}'
+            '${unreadable.isEmpty ? '' : ' Fichiers non lus : ${unreadable.join(' ; ')}'}';
+        _statusIsError = unreadable.isNotEmpty;
       });
     } catch (e) {
       if (!mounted) return;
@@ -204,6 +256,77 @@ class _ContactsScreenState extends State<ContactsScreen> {
     } finally {
       if (mounted) setState(() => _importing = false);
     }
+  }
+
+  /// Nom de liste = nom du fichier, sans l'extension.
+  String _listNameFromPath(String path) {
+    final base = path.split(RegExp(r'[\\/]')).last;
+    final dot = base.lastIndexOf('.');
+    return (dot > 0 ? base.substring(0, dot) : base).trim();
+  }
+
+  /// Aperçu avant import de un ou plusieurs fichiers. Retourne null si annulé,
+  /// sinon true (créer une liste par fichier) ou false (contacts seuls).
+  Future<bool?> _confirmImportFiles(List<_ImportedFile> files, List<String> unreadable) {
+    var createLists = true;
+    final totalValid = files.fold<int>(0, (n, f) => n + f.report.contacts.length);
+    return showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Aperçu de l\'import'),
+          content: SizedBox(
+            width: 560,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${files.length} fichier(s) — $totalValid adresse(s) valide(s) au total.',
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  for (final f in files)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('${f.listName} : ${f.report.contacts.length} valide(s)'
+                              '${f.report.rejected.isEmpty ? '' : ', ${f.report.rejected.length} refusée(s)'
+                                  ' (dont ${f.report.duplicatesInFile} doublon(s))'}'),
+                          for (final r in f.report.rejected.where((r) => !r.reason.startsWith('Doublon')).take(3))
+                            Text('   ligne ${r.line} : ${r.value} — ${r.reason}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                        ],
+                      ),
+                    ),
+                  if (unreadable.isNotEmpty)
+                    Text('Fichiers illisibles : ${unreadable.join(' ; ')}', style: const TextStyle(fontSize: 12, color: Colors.red)),
+                  const Divider(),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: createLists,
+                    onChanged: (v) => setDialogState(() => createLists = v ?? true),
+                    title: const Text('Créer une liste par fichier, portant le nom du fichier'),
+                    subtitle: const Text('Ex. « Bénin.csv » devient la liste « Bénin ». Une liste du même nom est complétée.'),
+                  ),
+                  const Text(
+                    'Les adresses déjà présentes dans vos contacts ne sont pas dupliquées : elles sont simplement rattachées à la liste.',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+            FilledButton(
+              onPressed: totalValid == 0 ? null : () => Navigator.pop(context, createLists),
+              child: Text('Importer $totalValid contact(s)'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   /// Aperçu avant import : adresses valides, lignes refusées (avec la raison) et doublons.
@@ -799,4 +922,10 @@ class _ContactsScreenState extends State<ContactsScreen> {
       ),
     );
   }
+}
+
+class _ImportedFile {
+  final String listName;
+  final ImportResult report;
+  _ImportedFile(this.listName, this.report);
 }

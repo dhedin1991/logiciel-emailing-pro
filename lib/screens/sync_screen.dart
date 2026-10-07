@@ -434,9 +434,13 @@ class _SyncScreenState extends State<SyncScreen> {
   Future<void> _createLocalBackupNow() async {
     setState(() => _creatingBackup = true);
     try {
-      await _localBackupService.createBackupNow();
+      final file = await _localBackupService.createBackupNow();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sauvegarde locale créée.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(file == null
+            ? 'Rien à sauvegarder : aucune donnée sur cet appareil (vos anciennes sauvegardes sont conservées).'
+            : 'Sauvegarde locale créée.'),
+      ));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Échec : ${e.toString()}')));

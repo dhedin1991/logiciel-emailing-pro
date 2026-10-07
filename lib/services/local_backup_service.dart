@@ -104,7 +104,7 @@ Future<Map<String, dynamic>> buildSyncSnapshot() async {
 }
 
 class LocalBackupService {
-  static const _maxBackups = 5;
+  static const _maxBackups = 10;
   static const _minIntervalHours = 24;
 
   Future<Directory> _backupDir() async {
@@ -128,7 +128,6 @@ class LocalBackupService {
         if (DateTime.now().difference(lastModified).inHours < _minIntervalHours) return;
       }
       await createBackupNow();
-      await _encryptLegacyBackups();
     } catch (_) {
       // Non bloquant : la sauvegarde locale ne doit jamais empêcher l'app de démarrer.
     }
@@ -150,7 +149,9 @@ class LocalBackupService {
   }
 
   /// Crée une sauvegarde immédiatement, quelle que soit la dernière date.
-  Future<File> createBackupNow() async {
+  /// Ne crée JAMAIS de sauvegarde quand les données sont vides : une sauvegarde vide ferait
+  /// disparaître, par le nettoyage des plus anciennes, les bonnes sauvegardes (retourne null).
+  Future<File?> createBackupNow() async {
     final contacts = await ContactStorage().loadContacts();
     final templates = await TemplateStorage().loadTemplates();
     final signatures = await SignatureStorage().loadSignatures();
@@ -164,11 +165,17 @@ class LocalBackupService {
       'contactLists': lists.map((l) => l.toJson()).toList(),
     };
 
+    if (contacts.isEmpty && templates.isEmpty && signatures.isEmpty && lists.isEmpty) {
+      await LogService().log('Sauvegarde locale ignorée : aucune donnée à sauvegarder (les anciennes sauvegardes sont conservées)');
+      return null;
+    }
+
     final dir = await _backupDir();
     final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-');
     final file = File('${dir.path}/backup_$timestamp.json');
-    // Sauvegarde automatique chiffrée avec la clé de l'appareil (AES-256).
-    await file.writeAsString(await BackupCrypto.encrypt(jsonEncode(data)));
+    // Texte simple, dans le dossier privé de l'application : une clé d'appareil perdue ne doit jamais
+    // rendre une sauvegarde illisible. Les fichiers exportés, eux, restent chiffrables par mot de passe.
+    await file.writeAsString(jsonEncode(data));
     await _pruneOldBackups(dir);
     await LogService().log('Sauvegarde locale créée (${contacts.length} contacts, ${templates.length} modèles, ${signatures.length} signatures)');
     return file;
