@@ -7,6 +7,7 @@ import '../models/contact.dart';
 import '../models/sent_email_log.dart';
 import '../services/contact_import_service.dart';
 import '../services/contact_storage.dart';
+import '../services/contact_views_storage.dart';
 import '../services/history_storage.dart';
 import '../services/export_helper.dart';
 import '../services/import_history_storage.dart';
@@ -45,11 +46,67 @@ class _ContactsScreenState extends State<ContactsScreen> {
   String? _dateFilter;
   String _sortField = 'name';
   bool _sortAscending = true;
+  List<ContactView> _views = [];
 
   @override
   void initState() {
     super.initState();
     _loadContacts();
+    ContactViewsStorage().load().then((v) {
+      if (mounted) setState(() => _views = v);
+    });
+  }
+
+  void _applyView(ContactView v) {
+    setState(() {
+      _searchQuery = v.query;
+      _searchController.text = v.query;
+      _tagFilter = v.tag;
+      _statusFilter = v.status;
+      _countryFilter = v.country;
+      _dateFilter = v.date;
+      _sortField = v.sortField;
+      _sortAscending = v.ascending;
+    });
+  }
+
+  Future<void> _saveCurrentView() async {
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Enregistrer la vue'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Nom de la vue (ex. Clients actifs en France)'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Enregistrer')),
+        ],
+      ),
+    );
+    if (name == null || name.isEmpty) return;
+    final view = ContactView(
+      name: name,
+      query: _searchQuery,
+      tag: _tagFilter,
+      status: _statusFilter,
+      country: _countryFilter,
+      date: _dateFilter,
+      sortField: _sortField,
+      ascending: _sortAscending,
+    );
+    final updated = [..._views.where((v) => v.name != name), view];
+    await ContactViewsStorage().save(updated);
+    if (mounted) setState(() => _views = updated);
+  }
+
+  Future<void> _deleteView(int index) async {
+    final updated = [..._views]..removeAt(index);
+    await ContactViewsStorage().save(updated);
+    if (mounted) setState(() => _views = updated);
   }
 
   @override
@@ -804,6 +861,35 @@ class _ContactsScreenState extends State<ContactsScreen> {
                   DropdownMenuItem(value: '90', child: Text('90 derniers jours')),
                 ],
                 onChanged: (value) => setState(() => _dateFilter = value),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'Vues enregistrées',
+                onSelected: (v) {
+                  if (v == 'save') {
+                    _saveCurrentView();
+                  } else if (v.startsWith('apply:')) {
+                    final i = int.tryParse(v.substring(6));
+                    if (i != null && i < _views.length) _applyView(_views[i]);
+                  } else if (v.startsWith('del:')) {
+                    final i = int.tryParse(v.substring(4));
+                    if (i != null && i < _views.length) _deleteView(i);
+                  }
+                },
+                itemBuilder: (_) => [
+                  for (var i = 0; i < _views.length; i++)
+                    PopupMenuItem(value: 'apply:$i', child: Text(_views[i].name)),
+                  if (_views.isNotEmpty) const PopupMenuDivider(),
+                  const PopupMenuItem(value: 'save', child: Text('Enregistrer la vue actuelle…')),
+                  for (var i = 0; i < _views.length; i++)
+                    PopupMenuItem(value: 'del:$i', child: Text('Supprimer « ${_views[i].name} »')),
+                ],
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [Icon(Icons.bookmarks_outlined, size: 18), SizedBox(width: 6), Text('Vues')],
+                  ),
+                ),
               ),
             ],
           ),

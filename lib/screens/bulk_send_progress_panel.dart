@@ -74,12 +74,62 @@ class BulkSendProgressPanel extends StatefulWidget {
 }
 
 class _BulkSendProgressPanelState extends State<BulkSendProgressPanel> {
+  bool _autoScheduled = false;
+  String? _autoNote;
+  bool _autoWarn = false;
+
+  /// Un peu après la fin d'une campagne Gmail, cherche les refus renvoyés par les
+  /// serveurs des destinataires (adresse inexistante, boîte pleine...) et les signale.
+  Future<void> _autoCheckBounces(BulkSendQueueService q) async {
+    await Future.delayed(const Duration(seconds: 60));
+    if (!mounted) return;
+    final account = q.lastAccount;
+    final since = q.startedAt;
+    if (account == null || since == null) return;
+    try {
+      final bounces = await DeliverabilityService()
+          .findBounces(account, since: since.subtract(const Duration(minutes: 1)));
+      final accepted = q.items
+          .where((i) => i.status == QueueItemStatus.sent)
+          .map((i) => i.email.toLowerCase())
+          .toSet();
+      final mine = bounces.map((b) => b.address.toLowerCase()).where(accepted.contains).toSet();
+      if (!mounted) return;
+      setState(() {
+        if (mine.isEmpty) {
+          _autoNote = 'Vérification automatique : aucun refus signalé pour l\'instant. '
+              'D\'autres peuvent arriver plus tard ; un message non reçu est souvent classé en indésirable.';
+          _autoWarn = false;
+        } else {
+          _autoNote = 'Vérification automatique : ${mine.length} adresse(s) ont refusé le message après envoi. '
+              'Utilisez « Vérifier la réception » pour les voir et les marquer « Ne plus contacter ».';
+          _autoWarn = true;
+        }
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _autoNote = 'Vérification automatique impossible (connexion ou autorisation Gmail). '
+            'Vous pouvez réessayer avec « Vérifier la réception ».';
+        _autoWarn = true;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: widget.queue,
       builder: (context, _) {
         final q = widget.queue;
+        if (!q.isRunning &&
+            !_autoScheduled &&
+            q.sentCount > 0 &&
+            q.remainingCount == 0 &&
+            q.lastAccount?.provider == 'gmail') {
+          _autoScheduled = true;
+          _autoCheckBounces(q);
+        }
         final progress = q.totalCount == 0 ? 0.0 : (q.sentCount + q.failedCount) / q.totalCount;
         final current = q.items.firstWhere(
           (i) => i.status != QueueItemStatus.waiting &&
@@ -135,6 +185,18 @@ class _BulkSendProgressPanelState extends State<BulkSendProgressPanel> {
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                if (_autoScheduled && !q.isRunning)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      _autoNote ?? 'Vérification automatique des refus dans 1 minute…',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: _autoNote == null ? Colors.grey.shade600 : (_autoWarn ? Colors.orange : Colors.green),
+                      ),
                     ),
                   ),
                 if (q.isRunning)
