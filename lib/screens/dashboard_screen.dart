@@ -1,4 +1,6 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../models/email_account.dart';
 import '../models/sent_email_log.dart';
 import '../services/account_storage.dart';
 import '../services/history_storage.dart';
@@ -6,6 +8,10 @@ import '../services/scheduled_email_storage.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/skeleton_loader.dart';
 import 'scheduled_calendar_screen.dart';
+
+const Color _okColor = Color(0xFF089981);
+const Color _koColor = Color(0xFFF23645);
+const int _trendDays = 14;
 
 class DashboardScreen extends StatefulWidget {
   final ValueChanged<int>? onNavigate;
@@ -17,13 +23,17 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   bool _loading = true;
-  int _accountsCount = 0;
-  int _sentCount = 0;
-  int _errorCount = 0;
+  List<EmailAccount> _accounts = [];
   int _scheduledCount = 0;
-  String? _primaryAccountEmail;
+  int _okToday = 0;
+  int _okYesterday = 0;
+  int _okTrend = 0;
+  int _koTrend = 0;
+  List<int> _okByDay = List.filled(_trendDays, 0);
+  List<int> _koByDay = List.filled(_trendDays, 0);
+  List<String> _dayLabels = List.filled(_trendDays, '');
+  Map<String, int> _todayByAccount = {};
   List<SentEmailLog> _recent = [];
-  Map<String, int> _sentTodayByGmailAccount = {};
 
   @override
   void initState() {
@@ -36,199 +46,502 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final history = await HistoryStorage().loadAll();
     final scheduled = await ScheduledEmailStorage().loadAll();
     if (!mounted) return;
-    final today = DateTime.now();
-    final gmailEmails = accounts.where((a) => a.provider == 'gmail').map((a) => a.email).toSet();
-    final sentToday = <String, int>{};
-    for (final e in history) {
-      if (!e.success) continue;
-      if (!gmailEmails.contains(e.accountEmail)) continue;
-      if (e.sentAt.year != today.year || e.sentAt.month != today.month || e.sentAt.day != today.day) continue;
-      sentToday[e.accountEmail] = (sentToday[e.accountEmail] ?? 0) + 1;
+
+    final now = DateTime.now();
+    final todayStart = DateTime(now.year, now.month, now.day);
+    final okByDay = List<int>.filled(_trendDays, 0);
+    final koByDay = List<int>.filled(_trendDays, 0);
+    final labels = <String>[];
+    for (var i = 0; i < _trendDays; i++) {
+      final d = todayStart.subtract(Duration(days: _trendDays - 1 - i));
+      labels.add('${d.day}/${d.month}');
     }
+    final todayByAccount = <String, int>{};
+    var okTrend = 0;
+    var koTrend = 0;
+    for (final e in history) {
+      final day = DateTime(e.sentAt.year, e.sentAt.month, e.sentAt.day);
+      final ago = todayStart.difference(day).inDays;
+      if (ago < 0 || ago >= _trendDays) continue;
+      final idx = _trendDays - 1 - ago;
+      if (e.success) {
+        okByDay[idx]++;
+        okTrend++;
+        if (ago == 0) todayByAccount[e.accountEmail] = (todayByAccount[e.accountEmail] ?? 0) + 1;
+      } else {
+        koByDay[idx]++;
+        koTrend++;
+      }
+    }
+
     setState(() {
-      _accountsCount = accounts.length;
-      _primaryAccountEmail = accounts.isEmpty ? null : accounts.first.email;
-      _sentCount = history.where((e) => e.success).length;
-      _errorCount = history.where((e) => !e.success).length;
+      _accounts = accounts;
       _scheduledCount = scheduled.where((e) => !e.sent).length;
-      _recent = history.take(5).toList();
-      _sentTodayByGmailAccount = sentToday;
+      _okByDay = okByDay;
+      _koByDay = koByDay;
+      _dayLabels = labels;
+      _okToday = okByDay[_trendDays - 1];
+      _okYesterday = okByDay[_trendDays - 2];
+      _okTrend = okTrend;
+      _koTrend = koTrend;
+      _todayByAccount = todayByAccount;
+      _recent = history.take(8).toList();
       _loading = false;
     });
+  }
+
+  String _percent() {
+    final total = _okTrend + _koTrend;
+    if (total == 0) return '—';
+    final p = _okTrend * 100 / total;
+    return '${p.toStringAsFixed(1).replaceAll('.', ',')} %';
   }
 
   @override
   Widget build(BuildContext context) {
     if (_loading) return const SkeletonListLoader();
-
-    final cards = [
-      _StatCard(icon: Icons.send, label: 'E-mails envoyés', value: _sentCount, color: Colors.green),
-      _StatCard(
-        icon: Icons.schedule,
-        label: 'Envois programmés',
-        value: _scheduledCount,
-        color: Colors.orange,
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const ScheduledCalendarScreen())),
-      ),
-      _StatCard(icon: Icons.error_outline, label: 'Erreurs', value: _errorCount, color: Colors.red),
-      _StatCard(icon: Icons.alternate_email, label: 'Comptes connectés', value: _accountsCount, color: Colors.blue),
-    ];
+    final cs = Theme.of(context).colorScheme;
 
     final hour = DateTime.now().hour;
     final greeting = hour < 12 ? 'Bonjour' : (hour < 18 ? 'Bon après-midi' : 'Bonsoir');
+    final primary = _accounts.isEmpty ? null : _accounts.first.email;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    final delta = _okToday - _okYesterday;
+    final kpis = <_Kpi>[
+      _Kpi(
+        label: 'ACCEPTÉS AUJOURD\'HUI',
+        value: '$_okToday',
+        sub: delta == 0 ? 'comme hier' : '${delta > 0 ? '+' : ''}$delta vs hier',
+        subColor: delta > 0 ? _okColor : (delta < 0 ? _koColor : cs.onSurfaceVariant),
+      ),
+      _Kpi(
+        label: 'TAUX D\'ACCEPTATION · 14 J',
+        value: _percent(),
+        sub: 'accepté par le serveur',
+        subColor: cs.onSurfaceVariant,
+      ),
+      _Kpi(
+        label: 'ÉCHECS · 14 J',
+        value: '$_koTrend',
+        sub: _koTrend == 0 ? 'aucun' : 'à vérifier dans l\'historique',
+        subColor: _koTrend == 0 ? _okColor : _koColor,
+        valueColor: _koTrend == 0 ? null : _koColor,
+        onTap: () => widget.onNavigate?.call(4),
+      ),
+      _Kpi(
+        label: 'ENVOIS PROGRAMMÉS',
+        value: '$_scheduledCount',
+        sub: 'ouvrir le calendrier',
+        subColor: cs.primary,
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const ScheduledCalendarScreen())),
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, c) {
+        final wide = c.maxWidth >= 900;
+        final pad = c.maxWidth < 500 ? 14.0 : 20.0;
+        final avail = c.maxWidth - pad * 2;
+        final cols = c.maxWidth >= 900 ? 4 : 2;
+        final tileW = (avail - 12 * (cols - 1)) / cols;
+
+        final chartCard = _Panel(
+          title: 'Envois sur $_trendDays jours',
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _legend(_okColor, 'Acceptés', cs),
+              const SizedBox(width: 12),
+              _legend(_koColor, 'Échecs', cs),
+            ],
+          ),
+          child: SizedBox(
+            height: 220,
+            width: double.infinity,
+            child: CustomPaint(
+              painter: _TrendPainter(
+                ok: _okByDay,
+                ko: _koByDay,
+                labels: _dayLabels,
+                okColor: _okColor,
+                koColor: _koColor,
+                gridColor: cs.outlineVariant,
+                textColor: cs.onSurfaceVariant,
+              ),
+            ),
+          ),
+        );
+
+        final accountsCard = _Panel(
+          title: 'Comptes d\'envoi',
+          child: _accounts.isEmpty
+              ? Text('Aucun compte connecté. Ouvrez Paramètres → Comptes.', style: TextStyle(color: cs.onSurfaceVariant))
+              : Column(children: [for (final a in _accounts) _accountRow(a, cs)]),
+        );
+
+        return SingleChildScrollView(
+          padding: EdgeInsets.all(pad),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Column(
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(greeting, style: Theme.of(context).textTheme.headlineSmall),
+                        const SizedBox(height: 2),
+                        Text(
+                          primary != null
+                              ? 'Activité de $primary et de vos autres comptes.'
+                              : 'Connectez un compte pour commencer à envoyer des e-mails.',
+                          style: TextStyle(color: cs.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(icon: const Icon(Icons.refresh), tooltip: 'Actualiser', onPressed: _load),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  FilledButton.icon(
+                    onPressed: () => widget.onNavigate?.call(3),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('Nouvel envoi'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => widget.onNavigate?.call(1),
+                    icon: const Icon(Icons.person_add_outlined),
+                    label: const Text('Ajouter un contact'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => widget.onNavigate?.call(4),
+                    icon: const Icon(Icons.history_outlined),
+                    label: const Text('Voir l\'historique'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [for (final k in kpis) SizedBox(width: tileW, child: _KpiTile(kpi: k))],
+              ),
+              const SizedBox(height: 16),
+              if (wide)
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('$greeting 👋', style: Theme.of(context).textTheme.headlineSmall),
-                    const SizedBox(height: 4),
-                    Text(
-                      _primaryAccountEmail != null
-                          ? 'Voici l\'activité de $_primaryAccountEmail.'
-                          : 'Connectez un compte pour commencer à envoyer des e-mails.',
-                      style: TextStyle(color: Colors.grey.shade600),
-                    ),
+                    Expanded(flex: 3, child: chartCard),
+                    const SizedBox(width: 12),
+                    Expanded(flex: 2, child: accountsCard),
                   ],
-                ),
-              ),
-              IconButton(icon: const Icon(Icons.refresh), tooltip: 'Actualiser', onPressed: _load),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              FilledButton.icon(
-                onPressed: () => widget.onNavigate?.call(3),
-                icon: const Icon(Icons.edit_outlined),
-                label: const Text('Nouvel envoi'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => widget.onNavigate?.call(1),
-                icon: const Icon(Icons.person_add_outlined),
-                label: const Text('Ajouter un contact'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => widget.onNavigate?.call(4),
-                icon: const Icon(Icons.history_outlined),
-                label: const Text('Voir l\'historique'),
+                )
+              else ...[
+                chartCard,
+                const SizedBox(height: 12),
+                accountsCard,
+              ],
+              const SizedBox(height: 16),
+              _Panel(
+                title: 'Activité récente',
+                child: _recent.isEmpty
+                    ? const EmptyState(icon: Icons.inbox_outlined, title: 'Rien à afficher pour l\'instant')
+                    : Column(children: [for (final e in _recent) _recentRow(e, cs)]),
               ),
             ],
           ),
-          const SizedBox(height: 28),
-          if (_sentTodayByGmailAccount.isNotEmpty) ...[
-            Text('Volume d\'envoi Gmail aujourd\'hui', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: _sentTodayByGmailAccount.entries.map((e) {
-                final ratio = e.value / 500;
-                final color = ratio >= 0.9 ? Colors.red : (ratio >= 0.3 ? Colors.orange : Colors.green);
-                return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(e.key, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Text('${e.value}/500', style: TextStyle(color: color, fontWeight: FontWeight.w700)),
-                          const SizedBox(width: 8),
-                          SizedBox(
-                            width: 80,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(4),
-                              child: LinearProgressIndicator(value: ratio.clamp(0, 1), color: color, minHeight: 6),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                );
-              }).toList(),
+        );
+      },
+    );
+  }
+
+  Widget _legend(Color color, String label, ColorScheme cs) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(width: 10, height: 3, color: color),
+          const SizedBox(width: 6),
+          Text(label, style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
+        ],
+      );
+
+  Widget _accountRow(EmailAccount a, ColorScheme cs) {
+    final today = _todayByAccount[a.email] ?? 0;
+    final isGmail = a.provider == 'gmail';
+    final ratio = isGmail ? today / 500 : 0.0;
+    final color = ratio >= 0.9 ? _koColor : (ratio >= 0.6 ? const Color(0xFFF0B90B) : _okColor);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Container(width: 8, height: 8, decoration: const BoxDecoration(color: _okColor, shape: BoxShape.circle)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(a.email, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                Text(isGmail ? 'Gmail · API' : 'SMTP', style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
+              ],
             ),
-            const SizedBox(height: 28),
-          ],
-          Wrap(spacing: 16, runSpacing: 16, children: cards),
-          const SizedBox(height: 32),
-          Text('Activité récente', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 12),
-          if (_recent.isEmpty)
-            const EmptyState(icon: Icons.inbox_outlined, title: 'Rien à afficher pour l\'instant')
+          ),
+          const SizedBox(width: 10),
+          if (isGmail)
+            SizedBox(
+              width: 110,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text('$today / 500', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color)),
+                  const SizedBox(height: 4),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(value: ratio.clamp(0.0, 1.0), color: color, minHeight: 5),
+                  ),
+                ],
+              ),
+            )
           else
-            Column(
-              children: _recent
-                  .map((e) => Card(
-                        child: ListTile(
-                          leading: Icon(
-                            e.success ? Icons.check_circle : Icons.error,
-                            color: e.success ? Colors.green : Colors.red,
-                          ),
-                          title: Text(e.subject.isEmpty ? '(sans objet)' : e.subject),
-                          subtitle: Text(e.to),
-                          trailing: Text(
-                            '${e.sentAt.day}/${e.sentAt.month} ${e.sentAt.hour.toString().padLeft(2, '0')}:${e.sentAt.minute.toString().padLeft(2, '0')}',
-                            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                          ),
-                        ),
-                      ))
-                  .toList(),
+            Text('$today aujourd\'hui', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+
+  Widget _recentRow(SentEmailLog e, ColorScheme cs) {
+    final t = e.sentAt;
+    final time = '${t.day}/${t.month} ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.6)))),
+      child: Row(
+        children: [
+          Icon(e.success ? Icons.check_circle : Icons.error, size: 18, color: e.success ? _okColor : _koColor),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  e.subject.isEmpty ? '(sans objet)' : e.subject,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+                Text(e.to, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+              ],
             ),
+          ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                e.success ? 'Accepté' : 'Échec',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: e.success ? _okColor : _koColor),
+              ),
+              Text(time, style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
+            ],
+          ),
         ],
       ),
     );
   }
 }
 
-class _StatCard extends StatelessWidget {
-  final IconData icon;
+class _Kpi {
   final String label;
-  final int value;
-  final Color color;
+  final String value;
+  final String sub;
+  final Color subColor;
+  final Color? valueColor;
   final VoidCallback? onTap;
+  const _Kpi({required this.label, required this.value, required this.sub, required this.subColor, this.valueColor, this.onTap});
+}
 
-  const _StatCard({required this.icon, required this.label, required this.value, required this.color, this.onTap});
+class _KpiTile extends StatelessWidget {
+  final _Kpi kpi;
+  const _KpiTile({required this.kpi});
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        width: 220,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          border: Border.all(color: Colors.grey.shade300),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: color, size: 28),
-            const SizedBox(height: 12),
-            Text('$value', style: Theme.of(context).textTheme.headlineMedium),
-            const SizedBox(height: 4),
-            Text(label, style: TextStyle(color: Colors.grey.shade700)),
-          ],
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: cs.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        onTap: kpi.onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            border: Border.all(color: cs.outlineVariant),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                kpi.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.4, color: cs.onSurfaceVariant),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                kpi.value,
+                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: kpi.valueColor ?? cs.onSurface),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                kpi.sub,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: kpi.subColor),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+class _Panel extends StatelessWidget {
+  final String title;
+  final Widget child;
+  final Widget? trailing;
+  const _Panel({required this.title, required this.child, this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerLow,
+        border: Border.all(color: cs.outlineVariant),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700))),
+              if (trailing != null) trailing!,
+            ],
+          ),
+          const SizedBox(height: 12),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/// Courbe des envois acceptés et des échecs sur les derniers jours.
+class _TrendPainter extends CustomPainter {
+  final List<int> ok;
+  final List<int> ko;
+  final List<String> labels;
+  final Color okColor;
+  final Color koColor;
+  final Color gridColor;
+  final Color textColor;
+
+  _TrendPainter({
+    required this.ok,
+    required this.ko,
+    required this.labels,
+    required this.okColor,
+    required this.koColor,
+    required this.gridColor,
+    required this.textColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const left = 30.0, right = 8.0, top = 8.0, bottom = 20.0;
+    final w = size.width - left - right;
+    final h = size.height - top - bottom;
+    if (w <= 0 || h <= 0 || ok.length < 2) return;
+
+    var maxV = 1;
+    for (final v in ok) {
+      maxV = math.max(maxV, v);
+    }
+    for (final v in ko) {
+      maxV = math.max(maxV, v);
+    }
+
+    final grid = Paint()
+      ..color = gridColor
+      ..strokeWidth = 1;
+    for (var i = 0; i <= 4; i++) {
+      final y = top + h * i / 4;
+      canvas.drawLine(Offset(left, y), Offset(left + w, y), grid);
+    }
+
+    void label(String t, double dx, double dy, {bool alignRight = false}) {
+      final tp = TextPainter(
+        text: TextSpan(text: t, style: TextStyle(color: textColor, fontSize: 10)),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(alignRight ? dx - tp.width : dx, dy));
+    }
+
+    label('$maxV', 0, top - 6);
+    label('0', 0, top + h - 6);
+    if (labels.length == ok.length) {
+      label(labels.first, left, top + h + 5);
+      label(labels.last, left + w, top + h + 5, alignRight: true);
+    }
+
+    final n = ok.length;
+    double px(int i) => left + w * i / (n - 1);
+    double py(int v) => top + h - h * v / maxV;
+
+    final okPath = Path()..moveTo(px(0), py(ok[0]));
+    for (var i = 1; i < n; i++) {
+      okPath.lineTo(px(i), py(ok[i]));
+    }
+    final area = Path.from(okPath)
+      ..lineTo(px(n - 1), top + h)
+      ..lineTo(px(0), top + h)
+      ..close();
+    canvas.drawPath(area, Paint()..color = okColor.withValues(alpha: 0.15));
+    canvas.drawPath(
+      okPath,
+      Paint()
+        ..color = okColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+
+    final koPath = Path()..moveTo(px(0), py(ko[0]));
+    for (var i = 1; i < n; i++) {
+      koPath.lineTo(px(i), py(ko[i]));
+    }
+    canvas.drawPath(
+      koPath,
+      Paint()
+        ..color = koColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
+
+    // Point sur la dernière valeur
+    canvas.drawCircle(Offset(px(n - 1), py(ok[n - 1])), 3.5, Paint()..color = okColor);
+  }
+
+  @override
+  bool shouldRepaint(covariant _TrendPainter old) =>
+      old.ok != ok || old.ko != ko || old.labels != labels || old.okColor != okColor || old.gridColor != gridColor;
 }

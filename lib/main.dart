@@ -372,7 +372,7 @@ class _HomeShellState extends State<HomeShell> {
           Text(_sections[_selectedIndex].label),
         ],
       ),
-      actions: const [_SendJobsIndicator(), SizedBox(width: 8)],
+      actions: const [_SyncIndicator(), _SendJobsIndicator(), SizedBox(width: 8)],
     );
 
     // Bouton retour physique (Android) : depuis n'importe quelle section,
@@ -414,7 +414,7 @@ class _HomeShellState extends State<HomeShell> {
           buildSection: (ctx, i, open) => _sectionWidget(i, open),
           iconBuilder: _iconFor,
           brand: _BrandMark(size: 22),
-          trailing: const _SendJobsIndicator(),
+          trailing: const Row(mainAxisSize: MainAxisSize.min, children: [_SyncIndicator(), _SendJobsIndicator()]),
           composeSection: 3,
         ),
       );
@@ -578,6 +578,72 @@ class _Section {
   final IconData icon;
   final IconData selectedIcon;
   const _Section(this.label, this.icon, this.selectedIcon);
+}
+
+/// Petit nuage dans la barre du haut : vert = synchronisé récemment, orange = un
+/// peu ancien, rouge = synchro en retard. N'apparaît qu'une fois la synchro utilisée.
+class _SyncIndicator extends StatefulWidget {
+  const _SyncIndicator();
+
+  @override
+  State<_SyncIndicator> createState() => _SyncIndicatorState();
+}
+
+class _SyncIndicatorState extends State<_SyncIndicator> {
+  Timer? _timer;
+  DateTime? _last;
+  bool _enabled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) => _refresh());
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final service = SyncService();
+      final last = await service.lastSyncAt();
+      final used = await service.hasSyncedBefore();
+      if (!mounted) return;
+      setState(() {
+        _last = last;
+        _enabled = used;
+      });
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_enabled) return const SizedBox.shrink();
+    final last = _last;
+    final age = last == null ? const Duration(days: 365) : DateTime.now().difference(last);
+    final Color color = age < const Duration(minutes: 15)
+        ? const Color(0xFF089981)
+        : (age < const Duration(hours: 24) ? const Color(0xFFF0B90B) : const Color(0xFFF23645));
+    String when = 'jamais';
+    if (last != null) {
+      when = age.inMinutes < 1
+          ? 'à l\'instant'
+          : (age.inHours < 1
+              ? 'il y a ${age.inMinutes} min'
+              : (age.inDays < 1 ? 'il y a ${age.inHours} h' : 'il y a ${age.inDays} j'));
+    }
+    return Tooltip(
+      message: 'Dernière synchronisation : $when',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Icon(age < const Duration(hours: 24) ? Icons.cloud_done_outlined : Icons.cloud_off_outlined, color: color, size: 20),
+      ),
+    );
+  }
 }
 
 /// Icône dans la barre du haut montrant combien de campagnes d'envoi
