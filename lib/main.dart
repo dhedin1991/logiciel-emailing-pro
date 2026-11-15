@@ -23,6 +23,7 @@ import 'screens/drafts_screen.dart';
 import 'screens/trash_screen.dart';
 import 'services/trash_service.dart';
 import 'widgets/resume_campaign.dart';
+import 'widgets/workspace_shell.dart';
 import 'services/sync_service.dart';
 import 'services/trash_restorers.dart';
 
@@ -33,12 +34,36 @@ void main() {
   runApp(const EmailingProApp());
 }
 
-ThemeData _buildTheme(Brightness brightness, Color seedColor) {
-  final base = ThemeData(
-    colorSchemeSeed: seedColor,
-    useMaterial3: true,
-    brightness: brightness,
-  );
+/// Palette du thème « Terminal » (sombre, type MT5 / TradingView).
+const ColorScheme _terminalScheme = ColorScheme.dark(
+  primary: Color(0xFF2962FF),
+  onPrimary: Colors.white,
+  primaryContainer: Color(0xFF1E3A8A),
+  onPrimaryContainer: Colors.white,
+  secondary: Color(0xFF089981),
+  onSecondary: Colors.white,
+  error: Color(0xFFF23645),
+  onError: Colors.white,
+  surface: Color(0xFF131722),
+  onSurface: Color(0xFFD1D4DC),
+  onSurfaceVariant: Color(0xFF9598A1),
+  outline: Color(0xFF4A4F5E),
+  outlineVariant: Color(0xFF2A2E39),
+  surfaceContainerLowest: Color(0xFF0F121B),
+  surfaceContainerLow: Color(0xFF1E222D),
+  surfaceContainer: Color(0xFF1E222D),
+  surfaceContainerHigh: Color(0xFF262B38),
+  surfaceContainerHighest: Color(0xFF2A2E39),
+);
+
+ThemeData _buildTheme(Brightness brightness, Color seedColor, {bool terminal = false}) {
+  final base = terminal
+      ? ThemeData(colorScheme: _terminalScheme, useMaterial3: true, brightness: Brightness.dark)
+      : ThemeData(
+          colorSchemeSeed: seedColor,
+          useMaterial3: true,
+          brightness: brightness,
+        );
   final textTheme = GoogleFonts.interTextTheme(base.textTheme);
   return base.copyWith(
     textTheme: textTheme,
@@ -152,11 +177,12 @@ class _EmailingProAppState extends State<EmailingProApp> {
       animation: ThemeService.instance,
       builder: (context, _) {
         final seed = ThemeService.instance.preset.seedColor;
+        final terminal = ThemeService.instance.isTerminal;
         return MaterialApp(
           title: 'Emailing Pro',
           debugShowCheckedModeBanner: false,
-          theme: _buildTheme(Brightness.light, seed),
-          darkTheme: _buildTheme(Brightness.dark, seed),
+          theme: _buildTheme(Brightness.light, seed, terminal: terminal),
+          darkTheme: _buildTheme(Brightness.dark, seed, terminal: terminal),
           themeMode: ThemeService.instance.themeMode,
           locale: const Locale('fr'),
           localizationsDelegates: FlutterQuillLocalizations.localizationsDelegates,
@@ -292,32 +318,33 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  /// Construit l'écran d'une section ; [go] ouvre une autre section.
+  Widget _sectionWidget(int index, void Function(int) go) {
+    if (index == 0) return DashboardScreen(onNavigate: go);
+    if (index == 1) return ContactsHomeScreen(onNavigate: go);
+    if (index == 2) return const TemplatesScreen();
+    if (index == 3) return const ComposeScreen();
+    if (index == 4) return const HistoryHomeScreen();
+    if (index == 5) return const StatisticsScreen();
+    if (index == 6) return const SettingsScreen();
+    if (index == 7) return DraftsScreen(onNavigate: go);
+    if (index == _trashIndex) return const TrashScreen();
+    return _PlaceholderScreen(title: _sections[index].label);
+  }
+
+  /// Sections de la barre du bas sur Android (les autres sont dans « Plus »).
+  static const List<int> _mobileTabs = [0, 3, 1, 4];
+  final GlobalKey<ScaffoldState> _mobileScaffoldKey = GlobalKey<ScaffoldState>();
+  final GlobalKey<WorkspaceShellState> _workspaceKey = GlobalKey<WorkspaceShellState>();
+
+  /// Windows : espace de travail à fenêtres multiples (style MT5).
+  bool _useWorkspace(BuildContext context) => Platform.isWindows && MediaQuery.of(context).size.width >= 800;
+
   @override
   Widget build(BuildContext context) {
     final isWide = MediaQuery.of(context).size.width >= 800;
 
-    Widget content;
-    if (_selectedIndex == 0) {
-      content = DashboardScreen(onNavigate: (i) => setState(() => _selectedIndex = i));
-    } else if (_selectedIndex == 1) {
-      content = ContactsHomeScreen(onNavigate: (i) => setState(() => _selectedIndex = i));
-    } else if (_selectedIndex == 2) {
-      content = const TemplatesScreen();
-    } else if (_selectedIndex == 3) {
-      content = const ComposeScreen();
-    } else if (_selectedIndex == 4) {
-      content = const HistoryHomeScreen();
-    } else if (_selectedIndex == 5) {
-      content = const StatisticsScreen();
-    } else if (_selectedIndex == 6) {
-      content = const SettingsScreen();
-    } else if (_selectedIndex == 7) {
-      content = DraftsScreen(onNavigate: (i) => setState(() => _selectedIndex = i));
-    } else if (_selectedIndex == _trashIndex) {
-      content = const TrashScreen();
-    } else {
-      content = _PlaceholderScreen(title: _sections[_selectedIndex].label);
-    }
+    Widget content = _sectionWidget(_selectedIndex, (i) => setState(() => _selectedIndex = i));
 
     // Fondu doux entre les sections plutôt qu'un changement brutal.
     content = AnimatedSwitcher(
@@ -353,7 +380,16 @@ class _HomeShellState extends State<HomeShell> {
     // depuis le tableau de bord, un appui supplémentaire quitte l'app.
     return CallbackShortcuts(
       bindings: {
-        LogicalKeySet(LogicalKeyboardKey.control, LogicalKeyboardKey.keyN): () => setState(() => _selectedIndex = 3),
+        LogicalKeySet(LogicalKeyboardKey.control, LogicalKeyboardKey.keyN): () {
+          final ws = _workspaceKey.currentState;
+          if (ws != null) {
+            ws.open(3);
+          } else {
+            setState(() => _selectedIndex = 3);
+          }
+        },
+        LogicalKeySet(LogicalKeyboardKey.control, LogicalKeyboardKey.keyW): () => _workspaceKey.currentState?.closeTop(),
+        LogicalKeySet(LogicalKeyboardKey.control, LogicalKeyboardKey.tab): () => _workspaceKey.currentState?.cycle(),
       },
       child: Focus(
         autofocus: true,
@@ -370,6 +406,19 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Widget _buildScaffold(BuildContext context, bool isWide, PreferredSizeWidget appBar, Widget content) {
+    if (_useWorkspace(context)) {
+      return Scaffold(
+        body: WorkspaceShell(
+          key: _workspaceKey,
+          sections: [for (final sec in _sections) WorkspaceSection(sec.label, sec.icon, sec.selectedIcon)],
+          buildSection: (ctx, i, open) => _sectionWidget(i, open),
+          iconBuilder: _iconFor,
+          brand: _BrandMark(size: 22),
+          trailing: const _SendJobsIndicator(),
+          composeSection: 3,
+        ),
+      );
+    }
 
     if (isWide) {
       // Version large écran (Windows) : rail latéral avec en-tête de marque
@@ -431,7 +480,9 @@ class _HomeShellState extends State<HomeShell> {
     }
 
     // Version mobile (Android) : menu tiroir latéral au lieu d'une barre du bas surchargée
+    final mobileIdx = _mobileTabs.indexOf(_selectedIndex);
     return Scaffold(
+      key: _mobileScaffoldKey,
       appBar: appBar,
       drawer: Drawer(
         child: SafeArea(
@@ -481,6 +532,24 @@ class _HomeShellState extends State<HomeShell> {
         ),
       ),
       body: content,
+      bottomNavigationBar: NavigationBar(
+        height: 64,
+        selectedIndex: mobileIdx < 0 ? 4 : mobileIdx,
+        onDestinationSelected: (i) {
+          if (i == 4) {
+            _mobileScaffoldKey.currentState?.openDrawer();
+          } else {
+            setState(() => _selectedIndex = _mobileTabs[i]);
+          }
+        },
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Accueil'),
+          NavigationDestination(icon: Icon(Icons.edit_outlined), selectedIcon: Icon(Icons.edit), label: 'Rédiger'),
+          NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people), label: 'Contacts'),
+          NavigationDestination(icon: Icon(Icons.history_outlined), selectedIcon: Icon(Icons.history), label: 'Historique'),
+          NavigationDestination(icon: Icon(Icons.menu), selectedIcon: Icon(Icons.menu_open), label: 'Plus'),
+        ],
+      ),
     );
   }
 }

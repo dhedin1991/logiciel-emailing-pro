@@ -14,7 +14,11 @@ class AppThemePreset {
   const AppThemePreset({required this.id, required this.label, required this.seedColor});
 }
 
+/// Identifiant du thème « Terminal » (sombre, inspiré de MT5 / TradingView).
+const String terminalThemeId = 'terminal';
+
 const List<AppThemePreset> appThemePresets = [
+  AppThemePreset(id: terminalThemeId, label: 'Terminal (sombre, recommandé)', seedColor: Color(0xFF2962FF)),
   AppThemePreset(id: 'blue', label: 'Bleu professionnel', seedColor: Color(0xFF2563EB)),
   AppThemePreset(id: 'indigo', label: 'Indigo nuit', seedColor: Color(0xFF4F46E5)),
   AppThemePreset(id: 'emerald', label: 'Émeraude', seedColor: Color(0xFF059669)),
@@ -32,7 +36,7 @@ class ThemeService extends ChangeNotifier {
   ThemeService._();
   static final ThemeService instance = ThemeService._();
 
-  String _presetId = 'blue';
+  String _presetId = terminalThemeId;
   AppBrightnessMode _mode = AppBrightnessMode.system;
   String? _customLogoPath;
   bool _loaded = false;
@@ -44,7 +48,10 @@ class ThemeService extends ChangeNotifier {
   AppThemePreset get preset =>
       appThemePresets.firstWhere((p) => p.id == _presetId, orElse: () => appThemePresets.first);
 
+  bool get isTerminal => _presetId == terminalThemeId;
+
   ThemeMode get themeMode {
+    if (isTerminal) return ThemeMode.dark;
     switch (_mode) {
       case AppBrightnessMode.light:
         return ThemeMode.light;
@@ -68,7 +75,11 @@ class ThemeService extends ChangeNotifier {
       if (await file.exists()) {
         final data = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
         final id = data['presetId'] as String?;
-        if (id != null && appThemePresets.any((p) => p.id == id)) {
+        // Première ouverture avec la nouvelle interface : thème Terminal par défaut.
+        final uiVersion = (data['uiVersion'] as num?)?.toInt() ?? 1;
+        if (uiVersion < 2) {
+          _presetId = terminalThemeId;
+        } else if (id != null && appThemePresets.any((p) => p.id == id)) {
           _presetId = id;
         }
         _mode = AppBrightnessMode.values.firstWhere(
@@ -89,6 +100,7 @@ class ThemeService extends ChangeNotifier {
       final file = await _file();
       await file.writeAsString(jsonEncode({
         'presetId': _presetId,
+        'uiVersion': 2,
         'mode': _mode.name,
         'customLogoPath': _customLogoPath,
       }));
