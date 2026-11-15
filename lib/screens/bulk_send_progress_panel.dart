@@ -47,7 +47,7 @@ String _statusLabel(QueueItemStatus status) {
     case QueueItemStatus.verifying:
       return 'Vérification';
     case QueueItemStatus.sent:
-      return 'Envoyé';
+      return 'Accepté';
     case QueueItemStatus.failed:
       return 'Échec';
     case QueueItemStatus.retrying:
@@ -103,7 +103,7 @@ class _BulkSendProgressPanelState extends State<BulkSendProgressPanel> {
                   spacing: 16,
                   runSpacing: 4,
                   children: [
-                    Text('Envoyés : ${q.sentCount}/${q.totalCount}'),
+                    Text('Acceptés par le serveur : ${q.sentCount}/${q.totalCount}'),
                     Text('Restants : ${q.remainingCount}'),
                     Text('Échecs : ${q.failedCount}'),
                     Text('Écoulé : ${_formatDuration(q.elapsed)}'),
@@ -263,7 +263,7 @@ class _BulkSendProgressPanelState extends State<BulkSendProgressPanel> {
   String _statusLabel(QueueItemStatus s) {
     switch (s) {
       case QueueItemStatus.sent:
-        return 'Envoyé';
+        return 'Accepté';
       case QueueItemStatus.failed:
         return 'Échec';
       case QueueItemStatus.cancelled:

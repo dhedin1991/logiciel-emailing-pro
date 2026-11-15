@@ -382,7 +382,7 @@ class _SyncScreenState extends State<SyncScreen> {
       final lastBackup = await _syncService.lastBackupAt();
       if (!mounted) return;
       setState(() {
-        _statusMessage = 'Contacts, modèles et signatures envoyés vers le cloud.';
+        _statusMessage = 'Contacts, listes, modèles, signatures et textes courts envoyés vers le cloud.';
         _statusIsError = false;
         _lastBackupAt = lastBackup;
       });
@@ -406,7 +406,7 @@ class _SyncScreenState extends State<SyncScreen> {
       await _syncService.pullAll();
       if (!mounted) return;
       setState(() {
-        _statusMessage = 'Contacts, modèles et signatures récupérés depuis le cloud.';
+        _statusMessage = 'Contacts, listes, modèles, signatures et textes courts récupérés depuis le cloud.';
         _statusIsError = false;
       });
     } catch (e) {

@@ -13,6 +13,16 @@ class PreSendChecks {
   static const gmailSafeAttachmentBytes = 18 * 1024 * 1024; // ~25 Mo une fois encodé
   static const heavyAttachmentBytes = 8 * 1024 * 1024;
 
+  /// Domaines mal orthographiés fréquents -> domaine probable.
+  static const _domainTypos = {
+    'gmial.com': 'gmail.com', 'gmal.com': 'gmail.com', 'gmail.con': 'gmail.com', 'gnail.com': 'gmail.com',
+    'gmail.fr': 'gmail.com', 'gamil.com': 'gmail.com', 'gmaill.com': 'gmail.com', 'gmail.co': 'gmail.com',
+    'hotmal.com': 'hotmail.com', 'hotmail.con': 'hotmail.com', 'hotmial.com': 'hotmail.com', 'hotmai.com': 'hotmail.com',
+    'yahooo.fr': 'yahoo.fr', 'yaho.fr': 'yahoo.fr', 'yahoo.con': 'yahoo.com', 'yahou.fr': 'yahoo.fr', 'yahoo.fe': 'yahoo.fr',
+    'outlok.com': 'outlook.com', 'outlook.con': 'outlook.com', 'outloo.com': 'outlook.com',
+    'orage.fr': 'orange.fr', 'orange.com.fr': 'orange.fr', 'wanadoo.com': 'wanadoo.fr', 'free.com': 'free.fr',
+  };
+
   static Future<List<PreSendIssue>> run({
     required String subject,
     required String body,
@@ -80,6 +90,25 @@ class PreSendChecks {
       if (uses('entreprise')) {
         final n = recipients.where((c) => c.company.trim().isEmpty).length;
         if (n > 0) issues.add(PreSendIssue('$n contact(s) n\'ont pas d\'entreprise : « {{entreprise}} » restera vide pour eux.'));
+      }
+    }
+
+    // Fautes de frappe probables dans le domaine des adresses (ex. gmial.com)
+    if (recipients.isNotEmpty) {
+      final typos = <String>[];
+      for (final c in recipients) {
+        final at = c.email.lastIndexOf('@');
+        if (at < 0) continue;
+        final domain = c.email.substring(at + 1).trim().toLowerCase();
+        if (_domainTypos.containsKey(domain)) typos.add('${c.email} (→ ${_domainTypos[domain]} ?)');
+      }
+      if (typos.isNotEmpty) {
+        final shown = typos.take(5).join(', ');
+        final more = typos.length > 5 ? ' et ${typos.length - 5} autre(s)' : '';
+        issues.add(PreSendIssue(
+          '${typos.length} adresse(s) ont probablement une faute dans le domaine : $shown$more. '
+          'Le serveur peut accepter le message puis le refuser : corrigez-les avant l\'envoi.',
+        ));
       }
     }
 

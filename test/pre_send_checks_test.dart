@@ -31,4 +31,13 @@ void main() {
     final fine = await PreSendChecks.run(subject: 'Votre rendez-vous', body: 'Bonjour {{nom}}, voici le récapitulatif de notre échange.', attachmentPaths: [], recipients: [_c('1', 'Anna')]);
     expect(fine, isEmpty);
   });
+
+  test('faute probable dans le domaine d\'une adresse', () async {
+    final r = await PreSendChecks.run(
+      subject: 'Salut', body: 'Un message suffisamment long pour être correct.',
+      attachmentPaths: [],
+      recipients: [Contact(id: '1', name: 'A', email: 'a@gmial.com', company: ''), _c('2', 'B')]);
+    expect(r.any((i) => i.message.contains('a@gmial.com') && i.message.contains('gmail.com')), isTrue);
+    expect(r.any((i) => i.message.contains('2@x.fr')), isFalse);
+  });
 }

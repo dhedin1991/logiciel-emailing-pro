@@ -386,12 +386,16 @@ class SyncService {
     await _push('contacts', contacts.map((c) => c.toJson()).toList());
     await _push('templates', templates.map((t) => t.toJson()).toList());
     await _push('signatures', signatures.map((s) => s.toJson()).toList());
+    final lists = await ContactListStorage().loadAll();
+    final snippets = await SnippetStorage().loadSnippets();
+    await _push('contactLists', lists.map((l) => l.toJson()).toList());
+    await _push('snippets', snippets.map((x) => x.toJson()).toList());
     await _secureStorage.write(key: 'last_backup_at', value: DateTime.now().toIso8601String());
     // Après un envoi, ce qui est sur le cloud correspond exactement à cet
     // appareil : on marque donc aussi ce moment comme "dernière récupération"
     // pour que la détection de conflit reste cohérente.
     await _secureStorage.write(key: 'last_pulled_at', value: DateTime.now().toIso8601String());
-    await LogService().log('Synchro : envoyé vers le cloud (${contacts.length} contacts, ${templates.length} modèles, ${signatures.length} signatures)');
+    await LogService().log('Synchro : envoyé vers le cloud (${contacts.length} contacts, ${lists.length} listes, ${templates.length} modèles, ${signatures.length} signatures, ${snippets.length} textes courts)');
   }
 
   /// Date/heure de la dernière modification connue sur le cloud, tous
@@ -444,6 +448,8 @@ class SyncService {
     final contactsRaw = await _pull('contacts');
     final templatesRaw = await _pull('templates');
     final signaturesRaw = await _pull('signatures');
+    final listsRaw = await _pull('contactLists');
+    final snippetsRaw = await _pull('snippets');
 
     if (contactsRaw != null) {
       final contacts = (contactsRaw as List<dynamic>)
@@ -462,6 +468,18 @@ class SyncService {
           .map((e) => Signature.fromJson(e as Map<String, dynamic>))
           .toList();
       await _signatureStorage.saveSignatures(signatures);
+    }
+    if (listsRaw != null) {
+      final lists = (listsRaw as List<dynamic>)
+          .map((e) => ContactList.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
+      await ContactListStorage().saveAll(lists);
+    }
+    if (snippetsRaw != null) {
+      final snippets = (snippetsRaw as List<dynamic>)
+          .map((e) => Snippet.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
+      await SnippetStorage().saveSnippets(snippets);
     }
     await _secureStorage.write(key: 'last_pulled_at', value: DateTime.now().toIso8601String());
     await LogService().log('Synchro : récupéré depuis le cloud');
