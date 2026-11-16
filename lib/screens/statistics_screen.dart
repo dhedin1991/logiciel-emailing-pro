@@ -5,6 +5,9 @@ import '../services/reply_service.dart';
 import '../services/history_storage.dart';
 import '../widgets/skeleton_loader.dart';
 import '../widgets/screen_header.dart';
+import '../widgets/toast.dart';
+import '../services/campaign_report_pdf.dart';
+import '../services/export_helper.dart';
 
 class StatisticsScreen extends StatefulWidget {
   const StatisticsScreen({super.key});
@@ -18,6 +21,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   List<MapEntry<String, int>> _byDay = [];
   List<MapEntry<String, int>> _byAccount = [];
   List<int> _last30DaysCounts = [];
+  List<int> _byHour = List.filled(24, 0);
   int _totalSent = 0;
   int _totalErrors = 0;
 
@@ -40,6 +44,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       for (final d in last30Days) '${d.year}-${d.month}-${d.day}': 0,
     };
     final byAccountCount = <String, int>{};
+    final byHour = List<int>.filled(24, 0);
     var totalSent = 0;
     var totalErrors = 0;
 
@@ -49,6 +54,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         continue;
       }
       totalSent++;
+      byHour[e.sentAt.hour]++;
       final dayKey = '${e.sentAt.day}/${e.sentAt.month}';
       if (byDayCount.containsKey(dayKey)) {
         byDayCount[dayKey] = byDayCount[dayKey]! + 1;
@@ -64,10 +70,27 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       _byDay = byDayCount.entries.toList();
       _byAccount = byAccountCount.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
       _last30DaysCounts = byLast30Count.values.toList();
+      _byHour = byHour;
       _totalSent = totalSent;
       _totalErrors = totalErrors;
       _loading = false;
     });
+  }
+
+  Future<void> _exportPdf() async {
+    try {
+      final entries = await HistoryStorage().loadAll();
+      final bytes = await CampaignReportPdf.build(entries);
+      final now = DateTime.now();
+      final saved = await exportBytesFile(
+        bytes: bytes,
+        suggestedFileName: 'rapport-envois-${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}',
+        extension: 'pdf',
+      );
+      if (mounted && saved) showToast(context, 'Rapport PDF enregistré.');
+    } catch (e) {
+      if (mounted) showToast(context, 'Impossible de créer le PDF : $e', error: true);
+    }
   }
 
   @override
@@ -157,6 +180,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
             icon: Icons.bar_chart,
             title: 'Statistiques',
             actions: [
+              IconButton(icon: const Icon(Icons.picture_as_pdf_outlined), tooltip: 'Rapport PDF (30 jours)', onPressed: _exportPdf),
               IconButton(icon: const Icon(Icons.refresh), tooltip: 'Actualiser', onPressed: _load),
             ],
           ),
@@ -187,6 +211,8 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
             const SizedBox(height: 14),
             accounts,
           ],
+          const SizedBox(height: 14),
+          panel('Heures d\'envoi (tous les envois réussis)', _HourChart(values: _byHour, color: const Color(0xFFFF9800))),
           const SizedBox(height: 14),
           panel('Tests A/B sur l\'objet', const _AbTestsPanel()),
         ],
@@ -259,6 +285,64 @@ class _TrendChartPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _TrendChartPainter oldDelegate) =>
       oldDelegate.values != values || oldDelegate.color != color;
+}
+
+/// Nombre d'envois réussis par heure de la journée (heure de l'appareil). Montre quand
+/// vous envoyez, pas quand les destinataires répondent.
+class _HourChart extends StatelessWidget {
+  final List<int> values;
+  final Color color;
+  const _HourChart({required this.values, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final max = values.fold(0, (a, b) => a > b ? a : b);
+    if (max == 0) return const Text('Aucune donnée pour le moment.');
+    var best = 0;
+    for (var i = 1; i < 24; i++) {
+      if (values[i] > values[best]) best = i;
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: 120,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (var h = 0; h < 24; h++)
+                Expanded(
+                  child: Tooltip(
+                    message: '${h}h : ${values[h]} envoi(s)',
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 1),
+                      child: Container(
+                        height: values[h] == 0 ? 2 : 6 + 108 * values[h] / max,
+                        color: values[h] == 0 ? cs.surfaceContainerHigh : color,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            for (var h = 0; h < 24; h++)
+              Expanded(
+                child: Text(h % 3 == 0 ? '$h' : '',
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant)),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text('Créneau le plus utilisé : ${best}h–${best + 1}h (${values[best]} envois).',
+            style: TextStyle(color: cs.onSurfaceVariant)),
+      ],
+    );
+  }
 }
 
 class _BarRow extends StatelessWidget {

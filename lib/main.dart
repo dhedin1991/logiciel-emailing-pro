@@ -28,6 +28,7 @@ import 'widgets/account_alert_banner.dart';
 import 'widgets/global_search.dart';
 import 'widgets/toast.dart';
 import 'services/account_health.dart';
+import 'services/follow_up_reminder.dart';
 import 'services/sync_service.dart';
 import 'services/trash_restorers.dart';
 
@@ -422,6 +423,10 @@ class _HomeShellState extends State<HomeShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Future.delayed(const Duration(seconds: 2), () {
         if (mounted) offerCampaignResume(context);
+      });
+      Future.delayed(const Duration(seconds: 8), () async {
+        final msg = await FollowUpReminder().check();
+        if (msg != null && mounted) showToast(context, msg);
       });
     });
   }

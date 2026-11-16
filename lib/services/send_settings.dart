@@ -32,6 +32,10 @@ class SendSettings extends ChangeNotifier {
   /// La campagne s'arrête d'elle-même à ce pourcentage de la limite quotidienne.
   int stopPercent = defaultStopPercent;
 
+  /// Pied de page « se désinscrire » ajouté aux envois en masse (désactivé par défaut).
+  bool optOutFooter = false;
+  String optOutText = 'Si vous ne souhaitez plus recevoir mes messages, répondez simplement « STOP » à cet e-mail.';
+
   bool _loaded = false;
 
   Future<File> _file() async {
@@ -56,6 +60,9 @@ class SendSettings extends ChangeNotifier {
           dailyLimitGmail = n('dailyLimitGmail', dailyLimitGmail);
           dailyLimitOther = n('dailyLimitOther', dailyLimitOther);
           stopPercent = n('stopPercent', stopPercent);
+          optOutFooter = j['optOutFooter'] == true;
+          final t = j['optOutText'];
+          if (t is String && t.trim().isNotEmpty) optOutText = t;
         }
       }
     } catch (_) {
@@ -93,6 +100,8 @@ class SendSettings extends ChangeNotifier {
         'dailyLimitGmail': dailyLimitGmail,
         'dailyLimitOther': dailyLimitOther,
         'stopPercent': stopPercent,
+        'optOutFooter': optOutFooter,
+        'optOutText': optOutText,
       }));
     } catch (_) {
       // Non bloquant : les réglages restent valables jusqu'à la fermeture.
@@ -109,6 +118,7 @@ class SendSettings extends ChangeNotifier {
     dailyLimitGmail = defaultDailyLimitGmail;
     dailyLimitOther = 0;
     stopPercent = defaultStopPercent;
+    optOutFooter = false;
     await save();
   }
 

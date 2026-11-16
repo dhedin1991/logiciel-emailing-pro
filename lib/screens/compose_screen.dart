@@ -703,6 +703,30 @@ class _ComposeScreenState extends State<ComposeScreen> {
       }
     }
     final bodyWithSignature = composeBody(previewBody, _selectedSignature).text;
+    String? quotaNote;
+    var quotaWarning = false;
+    if (_bulkMode) {
+      try {
+        final acc = _selectedAccount!;
+        final count = _contacts.where((c) => _selectedContactIds.contains(c.id) && !_isUnsubscribed(c)).length;
+        final limit = SendSettings.instance.dailyLimitFor(acc.provider);
+        if (limit > 0) {
+          final today = await HistoryStorage().countSuccessToday(acc.email);
+          final left = limit - today;
+          quotaNote = '$count envoi(s) prévu(s). Aujourd\'hui : $today déjà envoyé(s) sur $limit '
+              '(limite de ${acc.email}), il reste $left.';
+          if (count > left) {
+            quotaWarning = true;
+            quotaNote += ' L\'envoi s\'arrêtera avant la fin : le reste devra être relancé demain.';
+          }
+        } else {
+          quotaNote = '$count envoi(s) prévu(s) depuis ${acc.email}.';
+        }
+      } catch (_) {
+        quotaNote = null;
+      }
+    }
+    if (!mounted) return;
     final confirmed = await showEmailPreviewDialog(
       context,
       from: _selectedAccount!.email,
@@ -711,6 +735,8 @@ class _ComposeScreenState extends State<ComposeScreen> {
       subject: previewSubject,
       body: bodyWithSignature,
       attachmentPaths: _bulkMode ? const [] : List.of(_attachmentPaths),
+      note: quotaNote,
+      noteIsWarning: quotaWarning,
     );
     if (confirmed && mounted) {
       await _send();

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 import '../models/trash_item.dart';
+import 'corrupt_file_guard.dart';
 
 typedef TrashRestorer = Future<void> Function(List<Map<String, dynamic>> payloads);
 
@@ -51,7 +52,10 @@ class TrashService {
       if (!await file.exists()) return {'retentionDays': defaultRetentionDays, 'items': []};
       final data = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
       return data;
-    } catch (_) {
+    } catch (e) {
+      try {
+        await quarantineCorruptFile(await _file(), e);
+      } catch (_) {}
       return {'retentionDays': defaultRetentionDays, 'items': []};
     }
   }

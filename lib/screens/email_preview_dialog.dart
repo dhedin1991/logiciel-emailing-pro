@@ -8,6 +8,8 @@ Future<bool> showEmailPreviewDialog(
   required String subject,
   required String body,
   required List<String> attachmentPaths,
+  String? note,
+  bool noteIsWarning = false,
 }) async {
   final result = await showDialog<bool>(
     context: context,
@@ -27,6 +29,14 @@ Future<bool> showEmailPreviewDialog(
                 _PreviewRow(
                   label: 'Pièces jointes',
                   value: attachmentPaths.map((p) => p.split('/').last.split('\\').last).join(', '),
+                ),
+              if (note != null && note.isNotEmpty)
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.all(10),
+                  color: (noteIsWarning ? Colors.orange : Colors.blueGrey).withAlpha(38),
+                  child: Text(note),
                 ),
               const Divider(height: 24),
               Container(

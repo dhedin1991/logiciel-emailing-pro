@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'campaign_recovery_service.dart';
+import 'corrupt_file_guard.dart';
 
 /// Une campagne d'envoi en masse programmée à une date précise.
 /// Elle ne part que si le logiciel est ouvert à ce moment-là.
@@ -56,7 +57,10 @@ class ScheduledCampaignService {
       if (!await f.exists()) return [];
       final list = jsonDecode(await f.readAsString()) as List<dynamic>;
       return list.map((e) => ScheduledCampaign.fromJson(Map<String, dynamic>.from(e as Map))).toList();
-    } catch (_) {
+    } catch (e) {
+      try {
+        await quarantineCorruptFile(await _file(), e);
+      } catch (_) {}
       return [];
     }
   }

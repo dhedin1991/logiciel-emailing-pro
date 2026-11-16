@@ -73,3 +73,24 @@ Future<bool> exportExcelFile({
   }
   return true;
 }
+
+/// Enregistre des octets bruts (PDF, etc.) via « Enregistrer sous ». Mêmes garanties que
+/// [exportTextFile] : false si annulé, exception en cas d'échec réel.
+Future<bool> exportBytesFile({
+  required Uint8List bytes,
+  required String suggestedFileName,
+  required String extension,
+}) async {
+  final path = await FilePicker.platform.saveFile(
+    fileName: '$suggestedFileName.$extension',
+    bytes: bytes,
+    type: FileType.custom,
+    allowedExtensions: [extension],
+  );
+  if (path == null) return false;
+  final file = File(path);
+  if (!await file.exists() || await file.length() == 0) {
+    await file.writeAsBytes(bytes);
+  }
+  return true;
+}

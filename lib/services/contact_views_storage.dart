@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
+import 'corrupt_file_guard.dart';
 
 /// Une « vue » enregistrée de la liste des contacts : recherche, filtres et tri.
 class ContactView {
@@ -61,7 +62,10 @@ class ContactViewsStorage {
       final data = jsonDecode(await f.readAsString());
       if (data is! List) return [];
       return data.whereType<Map>().map((e) => ContactView.fromJson(Map<String, dynamic>.from(e))).toList();
-    } catch (_) {
+    } catch (e) {
+      try {
+        await quarantineCorruptFile(await _file(), e);
+      } catch (_) {}
       return [];
     }
   }

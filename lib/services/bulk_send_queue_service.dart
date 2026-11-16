@@ -209,7 +209,16 @@ class BulkSendQueueService extends ChangeNotifier {
         final personalizedHtml = htmlBodyTemplate == null
             ? null
             : (personalizeHtml ?? personalize)(htmlBodyTemplate, item);
-        final composed = composeBody(personalizedBody, signatureGetter(), bodyHtml: personalizedHtml);
+        final baseComposed = composeBody(personalizedBody, signatureGetter(), bodyHtml: personalizedHtml);
+        final optOut = SendSettings.instance;
+        final composed = optOut.optOutFooter
+            ? ComposedBody(
+                '${baseComposed.text}\n\n--\n${optOut.optOutText}',
+                baseComposed.html == null
+                    ? null
+                    : '${baseComposed.html}<p style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6b7280;">${escapeHtml(optOut.optOutText)}</p>',
+              )
+            : baseComposed;
 
         item.status = QueueItemStatus.connectingSmtp;
         _notifyThrottled();

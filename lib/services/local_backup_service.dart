@@ -160,8 +160,9 @@ class LocalBackupService {
         if (DateTime.now().difference(lastModified).inHours < _minIntervalHours) return;
       }
       await createBackupNow();
-    } catch (_) {
-      // Non bloquant : la sauvegarde locale ne doit jamais empêcher l'app de démarrer.
+    } catch (e) {
+      // Non bloquant, mais l'échec est noté dans le journal pour ne pas rester invisible.
+      await LogService().log('Sauvegarde automatique échouée : $e');
     }
   }
 

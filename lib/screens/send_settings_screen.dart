@@ -101,6 +101,18 @@ class _SendSettingsScreenState extends State<SendSettingsScreen> {
               _row('Arrêter automatiquement à', 'La campagne s\'arrête à ce pourcentage de la limite, pour éviter le blocage du compte', _cfg.stopPercent, '%',
                   (v) => _cfg.stopPercent = v),
             ]),
+            SettingsCard(title: 'DÉSINSCRIPTION', icon: Icons.unsubscribe_outlined, color: const Color(0xFF009688), children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Ajouter une phrase de désinscription aux envois en masse'),
+                subtitle: Text(_cfg.optOutText),
+                value: _cfg.optOutFooter,
+                onChanged: (v) async {
+                  setState(() => _cfg.optOutFooter = v);
+                  await _cfg.save();
+                },
+              ),
+            ]),
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
