@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/settings_card.dart';
 import '../services/biometric_service.dart';
 import '../services/app_auth_service.dart';
 import '../widgets/password_field.dart';
@@ -107,7 +108,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
       padding: const EdgeInsets.all(24),
       child: SingleChildScrollView(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 450),
+          constraints: const BoxConstraints(maxWidth: 820),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -117,7 +118,8 @@ class _SecurityScreenState extends State<SecurityScreen> {
                 'Changez l\'identifiant et le mot de passe demandés à l\'ouverture du logiciel.',
                 style: TextStyle(color: Colors.grey.shade600),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
+              SettingsCard(title: 'VERROUILLAGE', icon: Icons.lock_outline, children: [
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -149,7 +151,8 @@ class _SecurityScreenState extends State<SecurityScreen> {
                   },
                 ),
               ],
-              const SizedBox(height: 20),
+              ]),
+              SettingsCard(title: 'IDENTIFIANT ET MOT DE PASSE', icon: Icons.badge_outlined, children: [
               TextField(
                 controller: _usernameController,
                 decoration: const InputDecoration(labelText: 'Nouvel identifiant', border: OutlineInputBorder()),
@@ -173,12 +176,14 @@ class _SecurityScreenState extends State<SecurityScreen> {
                 ),
               const SizedBox(height: 16),
               FilledButton(onPressed: _updateCredentials, child: const Text('Mettre à jour')),
-              const SizedBox(height: 24),
+              ]),
+              SettingsCard(title: 'ZONE SENSIBLE', icon: Icons.warning_amber_rounded, color: Colors.red, children: [
               OutlinedButton(
                 onPressed: _removeLock,
                 style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
                 child: const Text('Désactiver la protection par mot de passe'),
               ),
+              ]),
             ],
           ),
         ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/settings_card.dart';
 import '../services/sync_service.dart';
 import '../services/account_storage.dart';
 import '../services/send_jobs_manager.dart';
@@ -50,7 +51,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
       padding: const EdgeInsets.all(24),
       child: SingleChildScrollView(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
+          constraints: const BoxConstraints(maxWidth: 900),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -68,6 +69,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                 ],
               ),
               const SizedBox(height: 20),
+              SettingsCard(title: 'ÉTAT DU SYSTÈME', icon: Icons.monitor_heart_outlined, children: [
               _DiagnosticRow(
                 icon: Icons.cloud_outlined,
                 label: 'Synchronisation cloud (Supabase)',
@@ -93,6 +95,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                 ok: true,
                 pending: false,
               ),
+              ]),
               const SizedBox(height: 24),
               Text(
                 'En cas de problème persistant, ces informations (sans mot de passe ni donnée personnelle) '

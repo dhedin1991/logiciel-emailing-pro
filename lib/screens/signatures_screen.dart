@@ -286,6 +286,68 @@ class _SignaturesScreenState extends State<SignaturesScreen> {
     );
   }
 
+  Widget _grid(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final items = _visibleSignatures;
+    return GridView.builder(
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 380,
+        mainAxisExtent: 150,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+      ),
+      itemCount: items.length,
+      itemBuilder: (context, index) {
+        final sig = items[index];
+        return InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => _showEditor(existing: sig),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: cs.primary.withValues(alpha: 0.4)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.edit_note, size: 20, color: cs.primary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(sig.name,
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline, size: 18),
+                      tooltip: 'Supprimer',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _remove(sig.id),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Expanded(
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: cs.surface,
+                      border: Border(left: BorderSide(color: cs.primary, width: 3)),
+                    ),
+                    child: Text(sig.content, maxLines: 4, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) return const SkeletonListLoader();
@@ -338,7 +400,9 @@ class _SignaturesScreenState extends State<SignaturesScreen> {
                     title: 'Aucune signature pour le moment',
                     subtitle: 'Créez une ou plusieurs signatures à ajouter à vos messages.',
                   )
-                : ListView.builder(
+                : MediaQuery.of(context).size.width >= 820
+                    ? _grid(context)
+                    : ListView.builder(
                     itemCount: _visibleSignatures.length,
                     itemBuilder: (context, index) {
                       final signature = _visibleSignatures[index];

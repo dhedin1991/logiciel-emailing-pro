@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/settings_card.dart';
 import 'dart:io';
 import '../services/sync_service.dart';
 import '../services/local_backup_service.dart';
@@ -508,7 +509,8 @@ class _SyncScreenState extends State<SyncScreen> {
               'Les comptes e-mail connectés ne sont jamais synchronisés : reconnectez Gmail séparément sur chaque appareil.',
               style: TextStyle(color: Colors.grey.shade700),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
+            SettingsCard(title: 'CLOUD', icon: Icons.cloud_outlined, color: const Color(0xFF2962FF), children: [
             Builder(builder: (context) {
               final daysSince = _lastBackupAt == null ? null : DateTime.now().difference(_lastBackupAt!).inDays;
               final isOld = daysSince == null || daysSince >= _reminderDays;
@@ -652,7 +654,8 @@ class _SyncScreenState extends State<SyncScreen> {
             ),
               ],
             ),
-            const SizedBox(height: 32),
+            ]),
+            SettingsCard(title: 'LIER UN AUTRE APPAREIL', icon: Icons.link, color: const Color(0xFF9C6BFF), children: [
             Text('Lier un autre appareil', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             Text(
@@ -678,7 +681,8 @@ class _SyncScreenState extends State<SyncScreen> {
                 padding: const EdgeInsets.only(top: 16),
                 child: Text(_statusMessage!, style: TextStyle(color: _statusIsError ? Colors.red : Colors.green)),
               ),
-            const Divider(height: 40),
+            ]),
+            SettingsCard(title: 'WI-FI LOCAL', icon: Icons.wifi, color: const Color(0xFF00B0FF), children: [
             Text('Synchronisation Wi-Fi (réseau local)', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             Text(
@@ -796,7 +800,8 @@ class _SyncScreenState extends State<SyncScreen> {
                 padding: const EdgeInsets.only(top: 12),
                 child: Text(_wifiStatusMessage!, style: TextStyle(color: _wifiStatusIsError ? Colors.red : Colors.green)),
               ),
-            const Divider(height: 40),
+            ]),
+            SettingsCard(title: 'TRANSFERT PAR FICHIER', icon: Icons.insert_drive_file_outlined, color: const Color(0xFF26C6A0), children: [
             Row(
               children: [
                 const Icon(Icons.verified_outlined, color: Colors.green, size: 20),
@@ -832,7 +837,8 @@ class _SyncScreenState extends State<SyncScreen> {
                 padding: const EdgeInsets.only(top: 12),
                 child: Text(_fileStatusMessage!, style: TextStyle(color: _fileStatusIsError ? Colors.red : Colors.green)),
               ),
-            const Divider(height: 40),
+            ]),
+            SettingsCard(title: 'SAUVEGARDES LOCALES', icon: Icons.save_outlined, color: const Color(0xFFFF9800), children: [
             Text('Sauvegarde locale automatique', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             Text(
@@ -856,6 +862,7 @@ class _SyncScreenState extends State<SyncScreen> {
                 ),
               ],
             ),
+            ]),
           ],
         ),
       ),
