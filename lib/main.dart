@@ -24,6 +24,10 @@ import 'screens/trash_screen.dart';
 import 'services/trash_service.dart';
 import 'widgets/resume_campaign.dart';
 import 'widgets/workspace_shell.dart';
+import 'widgets/account_alert_banner.dart';
+import 'widgets/global_search.dart';
+import 'widgets/toast.dart';
+import 'services/account_health.dart';
 import 'services/sync_service.dart';
 import 'services/trash_restorers.dart';
 
@@ -375,12 +379,40 @@ class _HomeShellState extends State<HomeShell> {
   final _scheduler = SchedulerService();
   Timer? _autoSyncTimer;
 
+  int _lastActiveJobs = 0;
+
+  /// Notification discrète quand une campagne se termine.
+  void _onJobsChanged() {
+    final active = SendJobsManager.instance.activeCount;
+    if (active < _lastActiveJobs && mounted) {
+      final finished = SendJobsManager.instance.jobs.where((j) => !j.queue.isRunning).toList();
+      if (finished.isNotEmpty) {
+        final q = finished.last.queue;
+        showToast(context, 'Envoi terminé : ${q.sentCount} envoyé(s), ${q.failedCount} échec(s).', error: q.failedCount > 0 && q.sentCount == 0);
+      }
+    }
+    _lastActiveJobs = active;
+  }
+
+  void _openSearch() {
+    showGlobalSearch(context, open: (i) {
+      final ws = _workspaceKey.currentState;
+      if (ws != null) {
+        ws.open(i);
+      } else {
+        setState(() => _selectedIndex = i);
+      }
+    });
+  }
+
   @override
   void initState() {
     super.initState();
     registerTrashRestorers();
     TrashService.instance.refresh();
     _scheduler.start();
+    AccountHealth.startWatching();
+    SendJobsManager.instance.addListener(_onJobsChanged);
     _maybeShowOnboarding();
     // Synchronisation automatique (si activée et déjà utilisée une fois) : au démarrage, puis toutes les 5 minutes.
     Future.delayed(const Duration(seconds: 10), () => SyncService().autoSync().catchError((_) => null));
@@ -409,6 +441,7 @@ class _HomeShellState extends State<HomeShell> {
   void dispose() {
     _scheduler.stop();
     _autoSyncTimer?.cancel();
+    SendJobsManager.instance.removeListener(_onJobsChanged);
     super.dispose();
   }
 
@@ -506,7 +539,12 @@ class _HomeShellState extends State<HomeShell> {
           Text(_sections[_selectedIndex].label),
         ],
       ),
-      actions: const [_SyncIndicator(), _SendJobsIndicator(), SizedBox(width: 8)],
+      actions: [
+        IconButton(icon: const Icon(Icons.search), tooltip: 'Rechercher', onPressed: _openSearch),
+        const _SyncIndicator(),
+        const _SendJobsIndicator(),
+        const SizedBox(width: 8),
+      ],
     );
 
     // Bouton retour physique (Android) : depuis n'importe quelle section,
@@ -524,6 +562,7 @@ class _HomeShellState extends State<HomeShell> {
         },
         LogicalKeySet(LogicalKeyboardKey.control, LogicalKeyboardKey.keyW): () => _workspaceKey.currentState?.closeTop(),
         LogicalKeySet(LogicalKeyboardKey.control, LogicalKeyboardKey.tab): () => _workspaceKey.currentState?.cycle(),
+        LogicalKeySet(LogicalKeyboardKey.control, LogicalKeyboardKey.keyK): _openSearch,
       },
       child: Focus(
         autofocus: true,
@@ -540,6 +579,15 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   Widget _buildScaffold(BuildContext context, bool isWide, PreferredSizeWidget appBar, Widget content) {
+    return Column(
+      children: [
+        const AccountAlertBanner(),
+        Expanded(child: _buildScaffoldCore(context, isWide, appBar, content)),
+      ],
+    );
+  }
+
+  Widget _buildScaffoldCore(BuildContext context, bool isWide, PreferredSizeWidget appBar, Widget content) {
     if (_useWorkspace(context)) {
       return Scaffold(
         body: WorkspaceShell(
@@ -548,7 +596,11 @@ class _HomeShellState extends State<HomeShell> {
           buildSection: (ctx, i, open) => _sectionWidget(i, open),
           iconBuilder: _iconFor,
           brand: _BrandMark(size: 22),
-          trailing: const Row(mainAxisSize: MainAxisSize.min, children: [_SyncIndicator(), _SendJobsIndicator()]),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(icon: const Icon(Icons.search), tooltip: 'Rechercher (Ctrl+K)', onPressed: _openSearch),
+            const _SyncIndicator(),
+            const _SendJobsIndicator(),
+          ]),
           composeSection: 3,
         ),
       );

@@ -107,7 +107,39 @@ class LocalBackupService {
   static const _maxBackups = 10;
   static const _minIntervalHours = 24;
 
+  static Future<File> _customDirFile() async {
+    final dir = await getApplicationSupportDirectory();
+    return File('${dir.path}/backup_dir.txt');
+  }
+
+  /// Dossier de sauvegarde choisi par l'utilisateur (null = dossier par défaut de l'application).
+  static Future<String?> customDirPath() async {
+    try {
+      final f = await _customDirFile();
+      if (!await f.exists()) return null;
+      final path = (await f.readAsString()).trim();
+      return path.isEmpty ? null : path;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> setCustomDir(String? path) async {
+    final f = await _customDirFile();
+    await f.writeAsString(path ?? '');
+  }
+
   Future<Directory> _backupDir() async {
+    final custom = await customDirPath();
+    if (custom != null) {
+      try {
+        final d = Directory(custom);
+        if (!await d.exists()) await d.create(recursive: true);
+        return d;
+      } catch (_) {
+        // Dossier choisi inaccessible (disque débranché...) : retour au dossier par défaut.
+      }
+    }
     final dir = await getApplicationSupportDirectory();
     final backupDir = Directory('${dir.path}/backups');
     if (!await backupDir.exists()) await backupDir.create(recursive: true);

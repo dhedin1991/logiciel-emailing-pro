@@ -8,7 +8,9 @@ import '../models/queue_email_item.dart';
 import '../models/signature.dart';
 import 'email_dispatch_service.dart';
 import 'gmail_auth_service.dart';
+import 'history_storage.dart';
 import 'log_service.dart';
+import 'send_settings.dart';
 import 'mime_utils.dart';
 import 'signature_renderer.dart';
 
@@ -164,9 +166,25 @@ class BulkSendQueueService extends ChangeNotifier {
       }
     }
 
+    // Limite quotidienne du compte : la campagne s'arrête d'elle-même avant que le fournisseur ne bloque le compte.
+    final dailyLimit = SendSettings.instance.dailyLimitFor(account.provider);
+    final stopAt = dailyLimit <= 0 ? 0 : (dailyLimit * SendSettings.instance.stopPercent / 100).floor();
+    var alreadyToday = 0;
+    if (stopAt > 0) {
+      try {
+        alreadyToday = await HistoryStorage().countSuccessToday(account.email);
+      } catch (_) {}
+    }
+    var processed = 0;
+
     try {
     for (final item in items) {
       if (isCancelled) break;
+      if (stopAt > 0 && alreadyToday + sentCount >= stopAt) {
+        abortReason = 'Limite quotidienne atteinte pour ${account.email} ($stopAt mails sur $dailyLimit). '
+            'Reprenez demain : les adresses restantes n\'ont pas été envoyées.';
+        break;
+      }
 
       while (isPaused && !isCancelled) {
         await Future.delayed(const Duration(milliseconds: 200));
@@ -295,6 +313,19 @@ class BulkSendQueueService extends ChangeNotifier {
           ? minDelayMs
           : minDelayMs + Random().nextInt(maxDelayMs - minDelayMs + 1);
       await Future.delayed(Duration(milliseconds: delay));
+
+      // Pause plus longue toutes les N adresses (réglée dans Paramètres › Envoi).
+      processed++;
+      final cfg = SendSettings.instance;
+      if (cfg.pauseEvery > 0 && processed % cfg.pauseEvery == 0 && item != items.last) {
+        quotaWaitUntil = DateTime.now().add(Duration(seconds: cfg.pauseSeconds));
+        notifyListeners();
+        for (var s = 0; s < cfg.pauseSeconds && !isCancelled; s++) {
+          await Future.delayed(const Duration(seconds: 1));
+        }
+        quotaWaitUntil = null;
+        notifyListeners();
+      }
     }
 
     } finally {

@@ -1,0 +1,116 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
+
+/// Réglages d'envoi enregistrés une fois pour toutes (Paramètres › Envoi) : ils servent de valeurs
+/// de départ à chaque nouvelle campagne et à la protection des comptes.
+class SendSettings extends ChangeNotifier {
+  SendSettings._();
+  static final SendSettings instance = SendSettings._();
+
+  static const int defaultMinDelayMs = 1500;
+  static const int defaultMaxDelayMs = 3000;
+  static const int defaultMaxPerHour = 100;
+  static const int defaultRetries = 1;
+  static const int defaultDailyLimitGmail = 500;
+  static const int defaultStopPercent = 95;
+
+  int minDelayMs = defaultMinDelayMs;
+  int maxDelayMs = defaultMaxDelayMs;
+  int maxPerHour = defaultMaxPerHour;
+  int maxRetries = defaultRetries;
+
+  /// Pause plus longue toutes les [pauseEvery] adresses (0 = jamais).
+  int pauseEvery = 0;
+  int pauseSeconds = 30;
+
+  /// Limite quotidienne par compte (0 = pas de limite). Gmail ≈ 500 mails/jour pour un compte gratuit.
+  int dailyLimitGmail = defaultDailyLimitGmail;
+  int dailyLimitOther = 0;
+
+  /// La campagne s'arrête d'elle-même à ce pourcentage de la limite quotidienne.
+  int stopPercent = defaultStopPercent;
+
+  bool _loaded = false;
+
+  Future<File> _file() async {
+    final dir = await getApplicationSupportDirectory();
+    return File('${dir.path}/send_settings.json');
+  }
+
+  Future<void> load() async {
+    if (_loaded) return;
+    try {
+      final f = await _file();
+      if (await f.exists()) {
+        final j = jsonDecode(await f.readAsString());
+        if (j is Map) {
+          int n(String k, int d) => (j[k] as num?)?.toInt() ?? d;
+          minDelayMs = n('minDelayMs', minDelayMs);
+          maxDelayMs = n('maxDelayMs', maxDelayMs);
+          maxPerHour = n('maxPerHour', maxPerHour);
+          maxRetries = n('maxRetries', maxRetries);
+          pauseEvery = n('pauseEvery', pauseEvery);
+          pauseSeconds = n('pauseSeconds', pauseSeconds);
+          dailyLimitGmail = n('dailyLimitGmail', dailyLimitGmail);
+          dailyLimitOther = n('dailyLimitOther', dailyLimitOther);
+          stopPercent = n('stopPercent', stopPercent);
+        }
+      }
+    } catch (_) {
+      // Fichier illisible : valeurs par défaut.
+    }
+    _normalize();
+    _loaded = true;
+    notifyListeners();
+  }
+
+  void _normalize() {
+    minDelayMs = minDelayMs.clamp(0, 600000);
+    maxDelayMs = maxDelayMs.clamp(minDelayMs, 600000);
+    maxPerHour = maxPerHour.clamp(0, 100000);
+    maxRetries = maxRetries.clamp(0, 10);
+    pauseEvery = pauseEvery.clamp(0, 100000);
+    pauseSeconds = pauseSeconds.clamp(1, 3600);
+    dailyLimitGmail = dailyLimitGmail.clamp(0, 1000000);
+    dailyLimitOther = dailyLimitOther.clamp(0, 1000000);
+    stopPercent = stopPercent.clamp(10, 100);
+  }
+
+  Future<void> save() async {
+    _normalize();
+    notifyListeners();
+    try {
+      final f = await _file();
+      await f.writeAsString(jsonEncode({
+        'minDelayMs': minDelayMs,
+        'maxDelayMs': maxDelayMs,
+        'maxPerHour': maxPerHour,
+        'maxRetries': maxRetries,
+        'pauseEvery': pauseEvery,
+        'pauseSeconds': pauseSeconds,
+        'dailyLimitGmail': dailyLimitGmail,
+        'dailyLimitOther': dailyLimitOther,
+        'stopPercent': stopPercent,
+      }));
+    } catch (_) {
+      // Non bloquant : les réglages restent valables jusqu'à la fermeture.
+    }
+  }
+
+  Future<void> resetToDefaults() async {
+    minDelayMs = defaultMinDelayMs;
+    maxDelayMs = defaultMaxDelayMs;
+    maxPerHour = defaultMaxPerHour;
+    maxRetries = defaultRetries;
+    pauseEvery = 0;
+    pauseSeconds = 30;
+    dailyLimitGmail = defaultDailyLimitGmail;
+    dailyLimitOther = 0;
+    stopPercent = defaultStopPercent;
+    await save();
+  }
+
+  int dailyLimitFor(String provider) => provider == 'gmail' ? dailyLimitGmail : dailyLimitOther;
+}

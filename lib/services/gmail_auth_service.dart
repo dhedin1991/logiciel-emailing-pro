@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'net_utils.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/email_account.dart';
+import 'account_health.dart';
 
 /// Levée quand Google a révoqué/expiré la connexion d'un compte et qu'il
 /// faut le reconnecter manuellement (ex : app encore en mode "Test",
@@ -127,6 +128,7 @@ class GmailAuthService {
     final userInfo = jsonDecode(userInfoResponse.body) as Map<String, dynamic>;
     final email = userInfo['email'] as String;
 
+    AccountHealth.markOk(email);
     return EmailAccount(
       email: email,
       provider: 'gmail',
@@ -155,6 +157,7 @@ class GmailAuthService {
 
     if (response.statusCode != 200) {
       if (response.body.contains('invalid_grant')) {
+        AccountHealth.markExpired(account.email);
         throw GmailReauthRequiredException(account.email);
       }
       throw Exception('Échec du renouvellement de connexion : ${response.body}');

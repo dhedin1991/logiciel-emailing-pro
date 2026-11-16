@@ -45,6 +45,7 @@ import 'email_preview_dialog.dart';
 import 'message_analysis_dialog.dart';
 import '../widgets/info_notice.dart';
 import '../models/queue_email_item.dart';
+import '../services/send_settings.dart';
 
 class ComposeScreen extends StatefulWidget {
   const ComposeScreen({super.key});
@@ -251,6 +252,15 @@ class _ComposeScreenState extends State<ComposeScreen> {
   }
 
   Future<void> _loadData() async {
+    // Valeurs de départ de la cadence : celles de Paramètres › Envoi.
+    await SendSettings.instance.load();
+    final cfg = SendSettings.instance;
+    _minDelayController.text = '${cfg.minDelayMs}';
+    _maxDelayController.text = '${cfg.maxDelayMs}';
+    _hourlyCapController.text = '${cfg.maxPerHour}';
+    _retriesController.text = '${cfg.maxRetries}';
+    _randomDelay = cfg.maxDelayMs > cfg.minDelayMs;
+
     final accounts = await _accountStorage.loadAccounts();
     final templates = await _templateStorage.loadTemplates();
     final signatures = await _signatureStorage.loadSignatures();

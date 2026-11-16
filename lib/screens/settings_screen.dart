@@ -6,6 +6,8 @@ import 'security_screen.dart';
 import 'about_screen.dart';
 import 'appearance_screen.dart';
 import 'diagnostics_screen.dart';
+import 'send_settings_screen.dart';
+import 'shortcuts_screen.dart';
 
 class _Item {
   final String group;
@@ -28,8 +30,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   static final List<_Item> _items = [
     _Item('GÉNÉRAL', 'Apparence, affichage et zoom', Icons.palette_outlined, () => const AppearanceScreen()),
+    _Item('GÉNÉRAL', 'Raccourcis clavier', Icons.keyboard_outlined, () => const ShortcutsScreen()),
     _Item('COMPTES', 'Comptes d\'envoi', Icons.alternate_email, () => const AccountsScreen()),
     _Item('COMPTES', 'Signatures', Icons.draw_outlined, () => const SignaturesScreen()),
+    _Item('ENVOI', 'Limites et cadence', Icons.speed, () => const SendSettingsScreen()),
     _Item('SYNCHRONISATION', 'Cloud, Wi-Fi, fichier', Icons.sync, () => const SyncScreen()),
     _Item('SÉCURITÉ', 'Mot de passe', Icons.lock_outline, () => const SecurityScreen()),
     _Item('DIAGNOSTIC', 'Journal et tests', Icons.monitor_heart_outlined, () => const DiagnosticsScreen()),

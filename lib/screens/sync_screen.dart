@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../widgets/settings_card.dart';
 import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import '../services/sync_service.dart';
 import '../services/local_backup_service.dart';
 import '../services/local_wifi_sync_service.dart';
@@ -24,6 +25,7 @@ class _SyncScreenState extends State<SyncScreen> {
   int _reminderDays = 7;
   final _localBackupService = LocalBackupService();
   bool _creatingBackup = false;
+  String? _backupFolder;
 
   // Synchro Wi-Fi locale.
   final _wifiHostController = TextEditingController();
@@ -160,6 +162,21 @@ class _SyncScreenState extends State<SyncScreen> {
   void initState() {
     super.initState();
     _load();
+    LocalBackupService.customDirPath().then((p) {
+      if (mounted) setState(() => _backupFolder = p);
+    });
+  }
+
+  Future<void> _chooseBackupFolder() async {
+    final path = await FilePicker.platform.getDirectoryPath(dialogTitle: 'Dossier des sauvegardes');
+    if (path == null) return;
+    await LocalBackupService.setCustomDir(path);
+    if (mounted) setState(() => _backupFolder = path);
+  }
+
+  Future<void> _resetBackupFolder() async {
+    await LocalBackupService.setCustomDir(null);
+    if (mounted) setState(() => _backupFolder = null);
   }
 
   @override
@@ -860,8 +877,21 @@ class _SyncScreenState extends State<SyncScreen> {
                   icon: const Icon(Icons.history),
                   label: const Text('Voir les sauvegardes'),
                 ),
+                if (Platform.isWindows)
+                  OutlinedButton.icon(
+                    onPressed: _chooseBackupFolder,
+                    icon: const Icon(Icons.folder_open),
+                    label: const Text('Choisir le dossier'),
+                  ),
+                if (Platform.isWindows && _backupFolder != null)
+                  TextButton(onPressed: _resetBackupFolder, child: const Text('Dossier par défaut')),
               ],
             ),
+            if (Platform.isWindows && _backupFolder != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text('Dossier actuel : $_backupFolder', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+              ),
             ]),
           ],
         ),
