@@ -171,6 +171,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
   void initState() {
     super.initState();
     _loadData();
+    AccountStorage.changes.addListener(_onAccountsChanged);
     _counterTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() => _counterTick++);
     });
@@ -216,6 +217,18 @@ class _ComposeScreenState extends State<ComposeScreen> {
     _autosaveTimer?.cancel();
     await _draftStorage.removeDraft(_draftId, toTrash: false);
     _draftId = const Uuid().v4();
+  }
+
+  /// Un compte a été reconnecté ou renouvelé ailleurs : on recharge la liste en gardant le compte choisi.
+  Future<void> _onAccountsChanged() async {
+    final accounts = await _accountStorage.loadAccounts();
+    if (!mounted) return;
+    final keep = _selectedAccount?.email;
+    setState(() {
+      _accounts = accounts;
+      final same = accounts.where((a) => a.email == keep);
+      _selectedAccount = same.isNotEmpty ? same.first : (accounts.isNotEmpty ? accounts.first : null);
+    });
   }
 
   Future<void> _loadData() async {
@@ -993,6 +1006,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
 
   @override
   void dispose() {
+    AccountStorage.changes.removeListener(_onAccountsChanged);
     _autosaveTimer?.cancel();
     final pendingSubject = _subjectController.text;
     final pendingBody = _bodyController.text;

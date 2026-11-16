@@ -35,7 +35,15 @@ class GmailSendService {
     List<MimeAttachment>? preloadedAttachments,
     Map<String, String> extraHeaders = const {},
   }) async {
+    // Toujours repartir de la version la plus récente du compte : une reconnexion faite entre-temps
+    // (Paramètres > Comptes) renouvelle les jetons, et la copie gardée par un écran ouvert serait périmée.
     var currentAccount = account;
+    try {
+      final stored = (await _storage.loadAccounts()).where((a) => a.email == account.email);
+      if (stored.isNotEmpty) currentAccount = stored.first;
+    } catch (_) {
+      // Lecture impossible : on garde le compte fourni.
+    }
     final recipientForLog = to;
     try {
       final toList = MimeUtils.parseAddresses(to, field: 'Destinataire');

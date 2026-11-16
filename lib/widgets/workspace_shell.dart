@@ -509,7 +509,7 @@ class WorkspaceShellState extends State<WorkspaceShell> {
                   value: i,
                   child: Row(
                     children: [
-                      Icon(widget.sections[i].icon, size: 18, color: widget.sections[i].accent),
+                      Icon(widget.sections[i].icon, size: 18, color: cs.primary),
                       const SizedBox(width: 10),
                       Text(widget.sections[i].label),
                     ],
@@ -536,12 +536,12 @@ class WorkspaceShellState extends State<WorkspaceShell> {
             height: 36,
             padding: EdgeInsets.only(left: 12, right: _isPinned(w) ? 12 : 4),
             decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: active ? section.accent : Colors.transparent, width: 3)),
+              border: Border(top: BorderSide(color: active ? cs.primary : Colors.transparent, width: 3)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(section.selectedIcon, size: 15, color: section.accent),
+                Icon(section.selectedIcon, size: 15, color: cs.primary),
                 const SizedBox(width: 8),
                 Text(
                   _isPinned(w) ? 'Accueil' : section.label,
@@ -587,14 +587,14 @@ class WorkspaceShellState extends State<WorkspaceShell> {
                   height: 44,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: top == i ? widget.sections[i].accent.withValues(alpha: 0.18) : Colors.transparent,
+                    color: top == i ? cs.primary.withValues(alpha: 0.18) : Colors.transparent,
                     border: Border(
-                      left: BorderSide(color: top == i ? widget.sections[i].accent : Colors.transparent, width: 3),
+                      left: BorderSide(color: top == i ? cs.primary : Colors.transparent, width: 3),
                     ),
                   ),
                   child: IconTheme(
                     data: IconThemeData(
-                      color: top == i ? widget.sections[i].accent : cs.onSurfaceVariant,
+                      color: top == i ? cs.primary : cs.onSurfaceVariant,
                       size: 22,
                     ),
                     child: widget.iconBuilder(i, top == i),
@@ -676,7 +676,7 @@ class WorkspaceShellState extends State<WorkspaceShell> {
     final floating = _mode == AppLayoutMode.floating;
     final fullBleed = tabs || (floating && w.maximized);
     final radius = fullBleed ? 0.0 : 6.0;
-    final accent = widget.sections[w.section].accent;
+    final accent = cs.primary;
     return Positioned.fromRect(
       key: ValueKey('win-${w.section}'),
       rect: r,
@@ -729,8 +729,8 @@ class WorkspaceShellState extends State<WorkspaceShell> {
 
   Widget _titleBar(_WinState w, bool active, bool floating, ColorScheme cs) {
     final section = widget.sections[w.section];
-    final bg = active ? section.accent : cs.surfaceContainerHigh;
-    final fg = active ? ThemeData.estimateBrightnessForColor(section.accent) == Brightness.dark ? Colors.white : const Color(0xFF14192B) : cs.onSurface;
+    final bg = active ? cs.primary : cs.surfaceContainerHigh;
+    final fg = active ? cs.onPrimary : cs.onSurface;
     Widget btn(IconData icon, String tip, VoidCallback onTap) => Tooltip(
           message: tip,
           child: InkWell(

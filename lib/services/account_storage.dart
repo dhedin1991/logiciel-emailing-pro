@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../models/email_account.dart';
 
@@ -8,6 +9,10 @@ import '../models/email_account.dart';
 class AccountStorage {
   static const _key = 'connected_accounts';
   final _storage = const FlutterSecureStorage();
+
+  /// Augmente à chaque sauvegarde des comptes : les écrans gardés ouverts (onglets) s'en servent
+  /// pour recharger la liste, au lieu de continuer avec d'anciens jetons périmés.
+  static final ValueNotifier<int> changes = ValueNotifier<int>(0);
 
   Future<List<EmailAccount>> loadAccounts() async {
     final raw = await _storage.read(key: _key);
@@ -21,6 +26,7 @@ class AccountStorage {
   Future<void> saveAccounts(List<EmailAccount> accounts) async {
     final raw = jsonEncode(accounts.map((a) => a.toJson()).toList());
     await _storage.write(key: _key, value: raw);
+    changes.value++;
   }
 
   Future<void> addOrUpdateAccount(EmailAccount account) async {

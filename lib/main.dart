@@ -730,8 +730,8 @@ class _SectionFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final svc = ThemeService.instance;
-    final base = buildAppTheme(Theme.of(context).brightness, svc.preset, svc.density, accent: section.accent);
-    final v = variant % 9;
+    final base = buildAppTheme(Theme.of(context).brightness, svc.preset, svc.density);
+    const v = 0; // pages uniformes : même bandeau pour toutes les sections
     final radius = BorderRadius.circular(_radii[v]);
     final themed = base.copyWith(
       cardTheme: base.cardTheme.copyWith(
@@ -741,7 +741,7 @@ class _SectionFrame extends StatelessWidget {
         ),
       ),
     );
-    final a = section.accent;
+    final a = Theme.of(context).colorScheme.primary;
     return Theme(
       data: themed,
       child: Builder(
@@ -815,7 +815,7 @@ class _SectionFrame extends StatelessWidget {
               );
           }
           // Fond de la page teinté différemment selon la section.
-          final tint = [0.0, 0.05, 0.03, 0.07, 0.04, 0.06, 0.02, 0.05, 0.08][v];
+          const tint = 0.0;
           return ColoredBox(
             color: Color.alphaBlend(a.withValues(alpha: tint), themed.scaffoldBackgroundColor),
             child: Column(children: [banner, Expanded(child: child)]),
