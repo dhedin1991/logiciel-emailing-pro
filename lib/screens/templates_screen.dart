@@ -177,6 +177,83 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
     );
   }
 
+  Widget _grid(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final items = _visibleTemplates;
+    return GridView.builder(
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 340,
+        mainAxisExtent: 156,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+      ),
+      itemCount: items.length,
+      itemBuilder: (context, index) {
+        final t = items[index];
+        return InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => _showEditor(existing: t),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: cs.primary.withValues(alpha: 0.4)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(16)),
+                      child: Icon(Icons.description_outlined, size: 18, color: cs.primary),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(t.name,
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                if (t.folder.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
+                    child: Text(t.folder, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: cs.primary)),
+                  ),
+                const SizedBox(height: 6),
+                Expanded(
+                  child: Text(t.subject, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: cs.onSurfaceVariant)),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.copy_outlined, size: 18),
+                      tooltip: 'Dupliquer',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _duplicate(t),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline, size: 18),
+                      tooltip: 'Supprimer',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _remove(t.id),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) return const SkeletonListLoader();
@@ -248,7 +325,9 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                     title: 'Aucun modèle pour le moment',
                     subtitle: 'Créez des messages types réutilisables (relance, devis, bienvenue...).',
                   )
-                : ListView.builder(
+                : MediaQuery.of(context).size.width >= 820
+                    ? _grid(context)
+                    : ListView.builder(
                     itemCount: _visibleTemplates.length,
                     itemBuilder: (context, index) {
                       final template = _visibleTemplates[index];

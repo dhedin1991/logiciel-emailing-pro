@@ -1037,16 +1037,9 @@ class _ComposeScreenState extends State<ComposeScreen> {
       );
     }
 
-    final scrollView = SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      // Windows : cadre large (jusqu'à 1100 px) et centré. Android : inchangé (700 px).
-      child: Align(
-        alignment: _rich ? Alignment.topCenter : Alignment.topLeft,
-        child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: _rich ? 1100 : 700),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+    final cs = Theme.of(context).colorScheme;
+    final wide = _rich && MediaQuery.of(context).size.width >= 1000;
+    final headerW = <Widget>[
             Row(
               children: [
                 Expanded(
@@ -1064,6 +1057,8 @@ class _ComposeScreenState extends State<ComposeScreen> {
               ],
             ),
             const SizedBox(height: 16),
+    ];
+    final sendW = <Widget>[
             DropdownButtonFormField<EmailAccount>(
               initialValue: _selectedAccount,
               decoration: const InputDecoration(labelText: 'Expéditeur', border: OutlineInputBorder()),
@@ -1245,6 +1240,8 @@ class _ComposeScreenState extends State<ComposeScreen> {
                 decoration: const InputDecoration(labelText: 'Copie (Cc) — facultatif', border: OutlineInputBorder()),
               ),
             ],
+    ];
+    final msgW = <Widget>[
             const SizedBox(height: 12),
             TextField(
               controller: _subjectController,
@@ -1305,6 +1302,8 @@ class _ComposeScreenState extends State<ComposeScreen> {
               label: const Text('Textes courts'),
             ),
             const SizedBox(height: 12),
+    ];
+    final optW = <Widget>[
             if (!_bulkMode) ...[
               Wrap(
                 spacing: 8,
@@ -1364,6 +1363,8 @@ class _ComposeScreenState extends State<ComposeScreen> {
                 style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
               ),
             ],
+    ];
+    final actW = <Widget>[
             const SizedBox(height: 16),
             if (_statusMessage != null)
               Padding(
@@ -1412,6 +1413,74 @@ class _ComposeScreenState extends State<ComposeScreen> {
                 label: const Text('M\'envoyer un test (à moi-même)'),
               ),
             ),
+    ];
+    Widget card(String title, IconData icon, List<Widget> kids) => Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 14),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerLow,
+            border: Border.all(color: cs.outlineVariant),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(icon, size: 18, color: cs.primary),
+                  const SizedBox(width: 8),
+                  Text(title,
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 0.4, color: cs.primary)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              ...kids,
+            ],
+          ),
+        );
+    final sendCard = card(_bulkMode ? 'EXPÉDITEUR ET DESTINATAIRES' : 'EXPÉDITEUR ET DESTINATAIRE', Icons.alternate_email, sendW);
+    final msgCard = card('MESSAGE', Icons.edit_note, msgW);
+    final optCard = card('PIÈCES JOINTES ET PROGRAMMATION', Icons.attach_file, optW);
+
+    final scrollView = SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      // Windows : cadre large (jusqu'à 1100 px) et centré. Android : inchangé (700 px).
+      child: Align(
+        alignment: _rich ? Alignment.topCenter : Alignment.topLeft,
+        child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: wide ? 1500 : (_rich ? 1100 : 700)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ...headerW,
+            if (wide)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 4,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [sendCard, if (!_bulkMode) optCard],
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    flex: 6,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [msgCard, ...actW],
+                    ),
+                  ),
+                ],
+              )
+            else ...[
+              sendCard,
+              msgCard,
+              if (!_bulkMode) optCard,
+              ...actW,
+            ],
           ],
         ),
         ),

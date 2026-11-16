@@ -745,6 +745,148 @@ class _ContactsScreenState extends State<ContactsScreen> {
     await _loadContacts();
   }
 
+  Widget _statPill(ColorScheme cs, IconData icon, String label, int value, Color color) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: Color.alphaBlend(color.withValues(alpha: 0.12), cs.surfaceContainerLow),
+          border: Border.all(color: color.withValues(alpha: 0.6)),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: color),
+            const SizedBox(width: 8),
+            Text('$label ', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+            Text('$value', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+          ],
+        ),
+      );
+
+  Color _statusColor(String status) {
+    switch (status) {
+      case 'Actif':
+        return const Color(0xFF26C6A0);
+      case 'Ne plus contacter':
+        return const Color(0xFFF23645);
+      case 'Inactif':
+        return const Color(0xFF90A4AE);
+      default:
+        return const Color(0xFFFF9800);
+    }
+  }
+
+  Widget _wideHeader(ColorScheme cs) {
+    TextStyle st() => TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: cs.onSurfaceVariant);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHigh,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+        border: Border(bottom: BorderSide(color: cs.primary, width: 2)),
+      ),
+      child: Row(
+        children: [
+          const SizedBox(width: 40),
+          Expanded(flex: 3, child: Text('NOM', style: st())),
+          Expanded(flex: 4, child: Text('E-MAIL', style: st())),
+          Expanded(flex: 3, child: Text('ENTREPRISE', style: st())),
+          Expanded(flex: 2, child: Text('STATUT', style: st())),
+          Expanded(flex: 3, child: Text('ÉTIQUETTES', style: st())),
+          const SizedBox(width: 96),
+        ],
+      ),
+    );
+  }
+
+  Widget _wideRow(ColorScheme cs, Contact contact, bool selected, int index) {
+    final color = _statusColor(contact.status);
+    return InkWell(
+      onTap: () => _showContactDialog(existing: contact),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color: selected
+              ? cs.primary.withValues(alpha: 0.14)
+              : (index.isEven ? Colors.transparent : cs.onSurface.withValues(alpha: 0.03)),
+          border: Border(bottom: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.5))),
+        ),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 40,
+              child: Checkbox(
+                value: selected,
+                onChanged: (checked) => setState(() {
+                  if (checked == true) {
+                    _selectedIds.add(contact.id);
+                  } else {
+                    _selectedIds.remove(contact.id);
+                  }
+                }),
+              ),
+            ),
+            Expanded(
+              flex: 3,
+              child: Text(contact.name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+            ),
+            Expanded(
+              flex: 4,
+              child: Text(contact.email, overflow: TextOverflow.ellipsis, style: TextStyle(color: cs.onSurfaceVariant)),
+            ),
+            Expanded(
+              flex: 3,
+              child: Text(contact.company, overflow: TextOverflow.ellipsis, style: TextStyle(color: cs.onSurfaceVariant)),
+            ),
+            Expanded(
+              flex: 2,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: contact.status.isEmpty
+                    ? const SizedBox.shrink()
+                    : Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: 0.18),
+                          border: Border.all(color: color),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(contact.status,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color)),
+                      ),
+              ),
+            ),
+            Expanded(
+              flex: 3,
+              child: Text(contact.tags.join(' · '), overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+            ),
+            SizedBox(
+              width: 96,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.history, size: 18),
+                    tooltip: 'Historique',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => _showHistoryFor(contact),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline, size: 18),
+                    tooltip: 'Supprimer le contact',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => _removeContact(contact.id),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
@@ -755,6 +897,10 @@ class _ContactsScreenState extends State<ContactsScreen> {
     final allSelected = visible.isNotEmpty && visible.every((c) => _selectedIds.contains(c.id));
     final allTags = _contacts.expand((c) => c.tags).toSet().toList()..sort();
     final allCountries = _contacts.map((c) => c.country).whereType<String>().toSet().toList()..sort();
+    final wide = MediaQuery.of(context).size.width >= 820;
+    final cs = Theme.of(context).colorScheme;
+    final activeCount = _contacts.where((c) => c.status == 'Actif').length;
+    final blockedCount = _contacts.where((c) => c.status == 'Ne plus contacter').length;
 
     return Padding(
       padding: const EdgeInsets.all(24),
@@ -798,6 +944,17 @@ class _ContactsScreenState extends State<ContactsScreen> {
               padding: const EdgeInsets.only(top: 12),
               child: Text(_statusMessage!, style: TextStyle(color: _statusIsError ? Colors.red : Colors.green)),
             ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              _statPill(cs, Icons.people, 'Total', _contacts.length, const Color(0xFF26C6A0)),
+              _statPill(cs, Icons.check_circle_outline, 'Actifs', activeCount, const Color(0xFF2962FF)),
+              _statPill(cs, Icons.block, 'Ne plus contacter', blockedCount, const Color(0xFFF23645)),
+              _statPill(cs, Icons.filter_alt_outlined, 'Affichés', visible.length, const Color(0xFFFF9800)),
+            ],
+          ),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -931,6 +1088,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
             ),
           ],
           const SizedBox(height: 8),
+          if (wide && visible.isNotEmpty) _wideHeader(cs),
           Expanded(
             child: visible.isEmpty
                 ? const EmptyState(
@@ -943,6 +1101,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                     itemBuilder: (context, index) {
                       final contact = visible[index];
                       final selected = _selectedIds.contains(contact.id);
+                      if (wide) return _wideRow(cs, contact, selected, index);
                       return Card(
                         child: ListTile(
                           leading: Checkbox(

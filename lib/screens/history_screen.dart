@@ -171,6 +171,72 @@ class _HistoryScreenState extends State<HistoryScreen> {
     await _load();
   }
 
+  Widget _wideRow(SentEmailLog entry, bool selected, int index) {
+    final cs = Theme.of(context).colorScheme;
+    final color = entry.success ? const Color(0xFF26C6A0) : const Color(0xFFF23645);
+    final t = entry.sentAt;
+    final date = '${t.day.toString().padLeft(2, '0')}/${t.month.toString().padLeft(2, '0')}/${t.year}';
+    final hour = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 4),
+      decoration: BoxDecoration(
+        color: selected ? cs.primary.withValues(alpha: 0.14) : cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(6),
+        border: Border(left: BorderSide(color: color, width: 5)),
+      ),
+      padding: const EdgeInsets.fromLTRB(6, 4, 10, 4),
+      child: Row(
+        children: [
+          Checkbox(
+            value: selected,
+            onChanged: (checked) => setState(() {
+              if (checked == true) {
+                _selectedIds.add(entry.id);
+              } else {
+                _selectedIds.remove(entry.id);
+              }
+            }),
+          ),
+          SizedBox(
+            width: 96,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(date, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                Text(hour, style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
+              ],
+            ),
+          ),
+          Expanded(
+            flex: 3,
+            child: Text(entry.to, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+          ),
+          Expanded(
+            flex: 4,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(entry.subject.isEmpty ? '(sans objet)' : entry.subject, overflow: TextOverflow.ellipsis),
+                if (entry.errorMessage != null)
+                  Text(entry.errorMessage!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: color)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.18),
+              border: Border.all(color: color),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(entry.success ? 'Accepté' : 'Échec', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: color)),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) return const SkeletonListLoader();
@@ -259,6 +325,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         itemBuilder: (context, index) {
                           final entry = sorted[index];
                           final selected = _selectedIds.contains(entry.id);
+                          if (MediaQuery.of(context).size.width >= 820) return _wideRow(entry, selected, index);
                           return Card(
                             child: ListTile(
                               leading: Checkbox(
