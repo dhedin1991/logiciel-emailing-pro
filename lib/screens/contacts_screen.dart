@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../services/contact_list_storage.dart';
 import '../models/contact_list.dart';
 import 'package:uuid/uuid.dart';
@@ -687,6 +688,44 @@ class _ContactsScreenState extends State<ContactsScreen> {
     );
   }
 
+  /// Menu du clic droit sur une ligne de contact (Windows).
+  Future<void> _contextMenu(Offset position, Contact contact) async {
+    final box = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final choice = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(position & const Size(1, 1), Offset.zero & box.size),
+      items: const [
+        PopupMenuItem(value: 'write', child: Text('Écrire à ce contact')),
+        PopupMenuItem(value: 'copy', child: Text('Copier l\'adresse e-mail')),
+        PopupMenuItem(value: 'edit', child: Text('Modifier')),
+        PopupMenuItem(value: 'history', child: Text('Voir l\'historique')),
+        PopupMenuItem(value: 'delete', child: Text('Supprimer')),
+      ],
+    );
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case 'write':
+        ComposePrefill.instance.pendingContacts = [contact];
+        widget.onNavigate?.call(3);
+        break;
+      case 'copy':
+        await Clipboard.setData(ClipboardData(text: contact.email));
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Adresse copiée : ${contact.email}')));
+        }
+        break;
+      case 'edit':
+        await _showContactDialog(existing: contact);
+        break;
+      case 'history':
+        await _showHistoryFor(contact);
+        break;
+      case 'delete':
+        await _removeContact(contact.id);
+        break;
+    }
+  }
+
   void _goToComposeWithSelection() {
     final selected = _contacts.where((c) => _selectedIds.contains(c.id)).toList();
     if (selected.isEmpty) return;
@@ -778,6 +817,17 @@ class _ContactsScreenState extends State<ContactsScreen> {
 
   Widget _wideHeader(ColorScheme cs) {
     TextStyle st() => TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: cs.onSurfaceVariant);
+    Widget sortable(String label, String field) => InkWell(
+          onTap: () => _setSort(field),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(label, style: st()),
+              if (_sortField == field)
+                Icon(_sortAscending ? Icons.arrow_upward : Icons.arrow_downward, size: 12, color: cs.primary),
+            ],
+          ),
+        );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       decoration: BoxDecoration(
@@ -787,10 +837,10 @@ class _ContactsScreenState extends State<ContactsScreen> {
       child: Row(
         children: [
           const SizedBox(width: 40),
-          Expanded(flex: 3, child: Text('NOM', style: st())),
-          Expanded(flex: 4, child: Text('E-MAIL', style: st())),
-          Expanded(flex: 3, child: Text('ENTREPRISE', style: st())),
-          Expanded(flex: 2, child: Text('STATUT', style: st())),
+          Expanded(flex: 3, child: sortable('NOM', 'name')),
+          Expanded(flex: 4, child: sortable('E-MAIL', 'email')),
+          Expanded(flex: 3, child: sortable('ENTREPRISE', 'company')),
+          Expanded(flex: 2, child: sortable('STATUT', 'status')),
           Expanded(flex: 3, child: Text('ÉTIQUETTES', style: st())),
           const SizedBox(width: 96),
         ],
@@ -802,6 +852,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
     final color = _statusColor(contact.status);
     return InkWell(
       onTap: () => _showContactDialog(existing: contact),
+      onSecondaryTapDown: (d) => _contextMenu(d.globalPosition, contact),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(

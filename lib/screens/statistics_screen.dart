@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import '../services/ab_test_storage.dart';
+import '../services/account_storage.dart';
+import '../services/reply_service.dart';
 import '../services/history_storage.dart';
 import '../widgets/skeleton_loader.dart';
 import '../widgets/screen_header.dart';
@@ -184,6 +187,8 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
             const SizedBox(height: 14),
             accounts,
           ],
+          const SizedBox(height: 14),
+          panel('Tests A/B sur l\'objet', const _AbTestsPanel()),
         ],
       ),
     );
@@ -288,6 +293,139 @@ class _BarRow extends StatelessWidget {
           SizedBox(width: 30, child: Text('$value')),
         ],
       ),
+    );
+  }
+}
+
+/// Liste des tests A/B et lecture du résultat : on compare le nombre de personnes qui ont répondu
+/// dans chaque moitié (le logiciel ne mesure pas les ouvertures).
+class _AbTestsPanel extends StatefulWidget {
+  const _AbTestsPanel();
+
+  @override
+  State<_AbTestsPanel> createState() => _AbTestsPanelState();
+}
+
+class _AbTestsPanelState extends State<_AbTestsPanel> {
+  List<AbTest> _tests = [];
+  bool _loading = true;
+  final Map<String, String> _results = {};
+  final Set<String> _busy = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final tests = await AbTestStorage().loadAll();
+    if (mounted) {
+      setState(() {
+        _tests = tests;
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _check(AbTest t) async {
+    setState(() => _busy.add(t.id));
+    String result;
+    try {
+      final accounts = await AccountStorage().loadAccounts();
+      final matches = accounts.where((a) => a.email == t.accountEmail).toList();
+      if (matches.isEmpty) {
+        result = 'Le compte ${t.accountEmail} n\'existe plus.';
+      } else if (matches.first.provider != 'gmail') {
+        result = 'La lecture des réponses n\'est possible qu\'avec un compte Gmail.';
+      } else {
+        final repliers = (await ReplyService().findRepliers(matches.first, since: t.createdAt)).map((e) => e.toLowerCase()).toSet();
+        final repA = t.emailsA.where((e) => repliers.contains(e.toLowerCase())).length;
+        final repB = t.emailsB.where((e) => repliers.contains(e.toLowerCase())).length;
+        final rateA = t.emailsA.isEmpty ? 0.0 : repA * 100 / t.emailsA.length;
+        final rateB = t.emailsB.isEmpty ? 0.0 : repB * 100 / t.emailsB.length;
+        final total = t.emailsA.length + t.emailsB.length;
+        final gap = (rateA - rateB).abs();
+        String verdict;
+        if (repA + repB == 0) {
+          verdict = 'Aucune réponse pour l\'instant : réessayez dans quelques jours.';
+        } else if (total < 40 || gap < 5) {
+          verdict = 'Écart trop faible ou échantillon trop petit pour conclure.';
+        } else {
+          verdict = 'L\'objet ${rateA > rateB ? 'A' : 'B'} obtient plus de réponses.';
+        }
+        String pct(double v) => v.toStringAsFixed(1).replaceAll('.', ',');
+        result = 'A : $repA réponse(s) sur ${t.emailsA.length} (${pct(rateA)} %)\n'
+            'B : $repB réponse(s) sur ${t.emailsB.length} (${pct(rateB)} %)\n$verdict';
+      }
+    } catch (e) {
+      result = 'Lecture impossible : $e';
+    }
+    if (mounted) {
+      setState(() {
+        _results[t.id] = result;
+        _busy.remove(t.id);
+      });
+    }
+  }
+
+  Future<void> _remove(AbTest t) async {
+    await AbTestStorage().remove(t.id);
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    if (_loading) return const LinearProgressIndicator();
+    if (_tests.isEmpty) {
+      return Text(
+        'Aucun test pour le moment. Dans Rédaction, passez en envoi en masse puis activez « Test A/B sur l\'objet ».',
+        style: TextStyle(color: cs.onSurfaceVariant),
+      );
+    }
+    return Column(
+      children: [
+        for (final t in _tests)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerHigh,
+              border: Border.all(color: cs.outlineVariant),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${t.createdAt.day.toString().padLeft(2, '0')}/${t.createdAt.month.toString().padLeft(2, '0')}/${t.createdAt.year} · ${t.accountEmail} · ${t.emailsA.length + t.emailsB.length} destinataires',
+                  style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+                ),
+                const SizedBox(height: 6),
+                Text('A : ${t.subjectA}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                Text('B : ${t.subjectB}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                if (_results[t.id] != null) ...[
+                  const SizedBox(height: 8),
+                  Text(_results[t.id]!),
+                ],
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _busy.contains(t.id) ? null : () => _check(t),
+                      icon: const Icon(Icons.mark_email_read_outlined, size: 18),
+                      label: Text(_busy.contains(t.id) ? 'Lecture…' : 'Lire les réponses'),
+                    ),
+                    const SizedBox(width: 8),
+                    TextButton(onPressed: () => _remove(t), child: const Text('Supprimer')),
+                  ],
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

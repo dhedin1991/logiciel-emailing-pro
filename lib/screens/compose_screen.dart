@@ -46,6 +46,7 @@ import 'message_analysis_dialog.dart';
 import '../widgets/info_notice.dart';
 import '../models/queue_email_item.dart';
 import '../services/send_settings.dart';
+import '../services/ab_test_storage.dart';
 
 class ComposeScreen extends StatefulWidget {
   const ComposeScreen({super.key});
@@ -167,6 +168,8 @@ class _ComposeScreenState extends State<ComposeScreen> {
   Timer? _counterTimer;
   final _hourlyCapController = TextEditingController(text: '100');
   bool _randomDelay = true;
+  bool _abTest = false;
+  final _subjectBController = TextEditingController();
 
   @override
   void initState() {
@@ -919,6 +922,24 @@ class _ComposeScreenState extends State<ComposeScreen> {
       }
     }
 
+    if (_bulkMode && _abTest) {
+      String? abError;
+      if (_subjectBController.text.trim().isEmpty) {
+        abError = 'Test A/B : écrivez l\'objet B.';
+      } else if (_scheduledFor != null) {
+        abError = 'Le test A/B n\'est pas disponible pour un envoi programmé.';
+      } else if (recipients.length < 4) {
+        abError = 'Test A/B : il faut au moins 4 destinataires pour comparer deux objets.';
+      }
+      if (abError != null) {
+        setState(() {
+          _statusMessage = abError;
+          _statusIsError = true;
+        });
+        return;
+      }
+    }
+
     final minDelay = int.tryParse(_minDelayController.text.trim()) ?? 1500;
     final maxDelay = _randomDelay ? (int.tryParse(_maxDelayController.text.trim()) ?? minDelay) : minDelay;
     final retries = int.tryParse(_retriesController.text.trim()) ?? 1;
@@ -966,6 +987,27 @@ class _ComposeScreenState extends State<ComposeScreen> {
       return;
     }
 
+    // Test A/B : tirage au hasard de deux moitiés ; l'objet B est appliqué à la seconde.
+    final abOn = _bulkMode && _abTest;
+    final subjectB = _subjectBController.text;
+    final emailsB = <String>{};
+    if (abOn) {
+      final shuffled = List.of(recipients)..shuffle();
+      final half = shuffled.length ~/ 2;
+      final b = shuffled.sublist(0, half);
+      final a = shuffled.sublist(half);
+      emailsB.addAll(b.map((c) => c.email));
+      await AbTestStorage().add(AbTest(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        createdAt: DateTime.now(),
+        accountEmail: _selectedAccount!.email,
+        subjectA: _subjectController.text,
+        subjectB: subjectB,
+        emailsA: a.map((c) => c.email).toList(),
+        emailsB: b.map((c) => c.email).toList(),
+      ));
+    }
+
     final queue = BulkSendQueueService();
     queue.configure(contacts: recipients, minDelayMs: minDelay, maxDelayMs: maxDelay, maxRetries: retries, maxPerHour: hourlyCap);
 
@@ -1007,7 +1049,9 @@ class _ComposeScreenState extends State<ComposeScreen> {
       subjectTemplate: subjectTemplate,
       bodyTemplate: bodyTemplate,
       signatureGetter: () => signature,
-      personalize: (template, item) => _personalizeItem(template, item),
+      personalize: (template, item) => (abOn && template == subjectTemplate && emailsB.contains(item.email))
+          ? _personalizeItem(subjectB, item)
+          : _personalizeItem(template, item),
       attachmentPaths: attachments,
       htmlBodyTemplate: htmlTemplate,
       personalizeHtml: (template, item) => _personalizeItemHtml(template, item),
@@ -1055,6 +1099,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
     _subjectController.dispose();
     _bodyController.dispose();
     _quill.dispose();
+    _subjectBController.dispose();
     _minDelayController.dispose();
     _maxDelayController.dispose();
     _retriesController.dispose();
@@ -1291,6 +1336,21 @@ class _ComposeScreenState extends State<ComposeScreen> {
               controller: _subjectController,
               decoration: const InputDecoration(labelText: 'Objet', border: OutlineInputBorder()),
             ),
+            if (_bulkMode) ...[
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('Test A/B sur l\'objet'),
+                subtitle: const Text('Deux objets, deux moitiés de la liste tirées au hasard. Le résultat se lit dans Statistiques.'),
+                value: _abTest,
+                onChanged: (v) => setState(() => _abTest = v),
+              ),
+              if (_abTest)
+                TextField(
+                  controller: _subjectBController,
+                  decoration: const InputDecoration(labelText: 'Objet B (l\'objet ci-dessus est l\'objet A)', border: OutlineInputBorder()),
+                ),
+            ],
             const SizedBox(height: 12),
             Row(
               children: [
