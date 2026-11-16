@@ -289,8 +289,11 @@ class _AccountsScreenState extends State<AccountsScreen> {
                       final account = _accounts[index];
                       return Card(
                         child: ListTile(
-                          leading: const Icon(Icons.mail_outline),
-                          title: Text(account.email),
+                          leading: CircleAvatar(
+                            backgroundColor: account.provider == 'gmail' ? const Color(0xFFEA4335) : const Color(0xFF2962FF),
+                            child: Icon(account.provider == 'gmail' ? Icons.mail : Icons.alternate_email, color: Colors.white, size: 18),
+                          ),
+                          title: Text(account.email, style: const TextStyle(fontWeight: FontWeight.w700)),
                           subtitle: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,

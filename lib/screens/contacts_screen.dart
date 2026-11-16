@@ -782,7 +782,6 @@ class _ContactsScreenState extends State<ContactsScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       decoration: BoxDecoration(
         color: cs.surfaceContainerHigh,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
         border: Border(bottom: BorderSide(color: cs.primary, width: 2)),
       ),
       child: Row(

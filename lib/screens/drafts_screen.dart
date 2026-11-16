@@ -84,6 +84,64 @@ class _DraftsScreenState extends State<DraftsScreen> {
         ),
       );
     }
+    if (MediaQuery.of(context).size.width >= 820) {
+      final cs = Theme.of(context).colorScheme;
+      const note = Color(0xFFFFC107);
+      return GridView.builder(
+        padding: const EdgeInsets.all(16),
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 320,
+          mainAxisExtent: 190,
+          crossAxisSpacing: 14,
+          mainAxisSpacing: 14,
+        ),
+        itemCount: _drafts.length,
+        itemBuilder: (context, index) {
+          final d = _drafts[index];
+          return InkWell(
+            borderRadius: BorderRadius.circular(4),
+            onTap: () => _open(d),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Color.alphaBlend(note.withValues(alpha: 0.13), cs.surfaceContainerLow),
+                border: Border(top: const BorderSide(color: note, width: 5), bottom: BorderSide(color: cs.outlineVariant)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(d.subject.isEmpty ? '(sans objet)' : d.subject,
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                  const SizedBox(height: 2),
+                  Text(_date(d.savedAt), style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: Text(_preview(d.body), maxLines: 5, overflow: TextOverflow.ellipsis, style: TextStyle(color: cs.onSurface.withValues(alpha: 0.85))),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.copy_outlined, size: 18),
+                        tooltip: 'Dupliquer',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => _duplicate(d),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline, size: 18),
+                        tooltip: 'Supprimer',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => _delete(d),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    }
     return ListView.separated(
       padding: const EdgeInsets.all(16),
       itemCount: _drafts.length,

@@ -181,7 +181,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
       margin: const EdgeInsets.only(bottom: 4),
       decoration: BoxDecoration(
         color: selected ? cs.primary.withValues(alpha: 0.14) : cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(6),
         border: Border(left: BorderSide(color: color, width: 5)),
       ),
       padding: const EdgeInsets.fromLTRB(6, 4, 10, 4),

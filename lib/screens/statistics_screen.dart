@@ -74,6 +74,77 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     final maxDay = _byDay.map((e) => e.value).fold(0, (a, b) => a > b ? a : b);
     final maxAccount = _byAccount.isEmpty ? 0 : _byAccount.map((e) => e.value).reduce((a, b) => a > b ? a : b);
 
+    final cs = Theme.of(context).colorScheme;
+    final wide = MediaQuery.of(context).size.width >= 900;
+    final total = _totalSent + _totalErrors;
+    final rate = total == 0 ? '—' : '${(_totalSent * 100 / total).toStringAsFixed(1).replaceAll('.', ',')} %';
+
+    Widget tile(String label, String value, Color color, IconData icon) => Container(
+          constraints: const BoxConstraints(minWidth: 190),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Color.alphaBlend(color.withValues(alpha: 0.14), cs.surfaceContainerLow),
+            border: Border.all(color: color.withValues(alpha: 0.7), width: 1.5),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                child: Icon(icon, size: 20, color: Colors.white),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
+                  Text(value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+                ],
+              ),
+            ],
+          ),
+        );
+
+    Widget panel(String title, Widget child) => Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerLow,
+            border: Border.all(color: cs.outlineVariant),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 12),
+              child,
+            ],
+          ),
+        );
+
+    final trend = panel(
+      'Évolution des envois (30 derniers jours)',
+      SizedBox(height: 160, child: _TrendChart(values: _last30DaysCounts, color: cs.primary)),
+    );
+    final week = panel(
+      'Envois des 7 derniers jours',
+      Column(children: [
+        ..._byDay.map((e) => _BarRow(label: e.key, value: e.value, max: maxDay == 0 ? 1 : maxDay, color: const Color(0xFFEC407A))),
+      ]),
+    );
+    final accounts = panel(
+      'Envois par compte',
+      _byAccount.isEmpty
+          ? const Text('Aucune donnée pour le moment.')
+          : Column(children: [
+              ..._byAccount.map((e) => _BarRow(label: e.key, value: e.value, max: maxAccount == 0 ? 1 : maxAccount, color: const Color(0xFF26C6A0))),
+            ]),
+    );
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -86,27 +157,33 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
               IconButton(icon: const Icon(Icons.refresh), tooltip: 'Actualiser', onPressed: _load),
             ],
           ),
-          const SizedBox(height: 8),
-          Text('Total envoyés : $_totalSent   •   Total erreurs : $_totalErrors',
-              style: TextStyle(color: Colors.grey.shade700)),
-          const SizedBox(height: 24),
-          Text('Évolution des envois (30 derniers jours)', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 140,
-            child: _TrendChart(values: _last30DaysCounts, color: Theme.of(context).colorScheme.primary),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              tile('ENVOYÉS', '$_totalSent', const Color(0xFF26C6A0), Icons.send),
+              tile('ERREURS', '$_totalErrors', const Color(0xFFF23645), Icons.error_outline),
+              tile('TAUX DE RÉUSSITE', rate, const Color(0xFF2962FF), Icons.percent),
+            ],
           ),
-          const SizedBox(height: 24),
-          Text('Envois des 7 derniers jours', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 12),
-          ..._byDay.map((e) => _BarRow(label: e.key, value: e.value, max: maxDay == 0 ? 1 : maxDay, color: Colors.blue)),
-          const SizedBox(height: 28),
-          Text('Envois par compte', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 12),
-          if (_byAccount.isEmpty)
-            const Text('Aucune donnée pour le moment.')
-          else
-            ..._byAccount.map((e) => _BarRow(label: e.key, value: e.value, max: maxAccount == 0 ? 1 : maxAccount, color: Colors.green)),
+          const SizedBox(height: 18),
+          trend,
+          const SizedBox(height: 14),
+          if (wide)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: week),
+                const SizedBox(width: 14),
+                Expanded(child: accounts),
+              ],
+            )
+          else ...[
+            week,
+            const SizedBox(height: 14),
+            accounts,
+          ],
         ],
       ),
     );
@@ -200,7 +277,7 @@ class _BarRow extends StatelessWidget {
                 final width = max == 0 ? 0.0 : (value / max) * constraints.maxWidth;
                 return Stack(
                   children: [
-                    Container(height: 20, color: Colors.grey.shade200),
+                    Container(height: 20, color: Theme.of(context).colorScheme.surfaceContainerHigh),
                     Container(height: 20, width: width, color: color),
                   ],
                 );

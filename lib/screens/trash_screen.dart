@@ -129,8 +129,15 @@ class _TrashScreenState extends State<TrashScreen> {
     if (_loading) return const Center(child: CircularProgressIndicator());
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.red.withValues(alpha: 0.08),
+            border: Border.all(color: Colors.red.withValues(alpha: 0.4)),
+            borderRadius: BorderRadius.circular(8),
+          ),
           child: Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -196,12 +203,30 @@ class _TrashScreenState extends State<TrashScreen> {
                       },
                       child: Card(
                         margin: EdgeInsets.zero,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(6),
+                          side: BorderSide(color: (left <= 3 ? Colors.red : Colors.orange).withValues(alpha: 0.6)),
+                        ),
                         child: ListTile(
                           leading: Icon(_typeIcons[item.type] ?? Icons.delete_outline),
                           title: Text(item.label, maxLines: 1, overflow: TextOverflow.ellipsis),
-                          subtitle: Text(
-                            '${_typeLabels[item.type] ?? item.type} · '
-                            '$left jour${left > 1 ? 's' : ''} restant${left > 1 ? 's' : ''}',
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${_typeLabels[item.type] ?? item.type} · '
+                                '$left jour${left > 1 ? 's' : ''} restant${left > 1 ? 's' : ''}',
+                              ),
+                              const SizedBox(height: 6),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(3),
+                                child: LinearProgressIndicator(
+                                  value: (left / (_retention <= 0 ? 30 : _retention)).clamp(0.0, 1.0).toDouble(),
+                                  minHeight: 4,
+                                  color: left <= 3 ? Colors.red : Colors.orange,
+                                ),
+                              ),
+                            ],
                           ),
                           trailing: Wrap(
                             children: [
