@@ -463,7 +463,7 @@ class _HomeShellState extends State<HomeShell> {
     } else {
       screen = _PlaceholderScreen(title: _sections[index].label);
     }
-    return _SectionFrame(section: _sections[index], child: screen);
+    return _SectionFrame(section: _sections[index], variant: index, child: screen);
   }
 
   /// Sections de la barre du bas sur Android (les autres sont dans « Plus »).
@@ -720,59 +720,105 @@ class _Section {
 /// thème à la couleur de la section (boutons, onglets, champs…).
 class _SectionFrame extends StatelessWidget {
   final _Section section;
+  final int variant;
   final Widget child;
-  const _SectionFrame({required this.section, required this.child});
+  const _SectionFrame({required this.section, required this.variant, required this.child});
+
+  /// Rayon des cartes propre à chaque section.
+  static const List<double> _radii = [8, 14, 20, 10, 4, 16, 6, 18, 12];
 
   @override
   Widget build(BuildContext context) {
     final svc = ThemeService.instance;
-    final themed = buildAppTheme(Theme.of(context).brightness, svc.preset, svc.density, accent: section.accent);
+    final base = buildAppTheme(Theme.of(context).brightness, svc.preset, svc.density, accent: section.accent);
+    final v = variant % 9;
+    final radius = BorderRadius.circular(_radii[v]);
+    final themed = base.copyWith(
+      cardTheme: base.cardTheme.copyWith(
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(color: section.accent.withValues(alpha: 0.35)),
+        ),
+      ),
+    );
+    final a = section.accent;
     return Theme(
       data: themed,
       child: Builder(
         builder: (ctx) {
           final cs = Theme.of(ctx).colorScheme;
-          return ColoredBox(
-            color: themed.scaffoldBackgroundColor,
-            child: Column(
-              children: [
-                Container(
-                  height: 48,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [section.accent.withValues(alpha: 0.28), section.accent.withValues(alpha: 0.04)],
-                    ),
-                    border: Border(bottom: BorderSide(color: section.accent, width: 2)),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 30,
-                        height: 30,
-                        decoration: BoxDecoration(color: section.accent, borderRadius: BorderRadius.circular(8)),
-                        child: Icon(section.selectedIcon, size: 18, color: _onColor(section.accent)),
-                      ),
-                      const SizedBox(width: 12),
-                      Text(
-                        section.label,
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: cs.onSurface),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          section.subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(child: child),
-              ],
+          final onA = _onColor(a);
+          final badge = Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: a,
+              borderRadius: BorderRadius.circular(v.isEven ? 8 : 15),
             ),
+            child: Icon(section.selectedIcon, size: 18, color: onA),
+          );
+          final title = Text(section.label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: cs.onSurface));
+          final sub = Expanded(
+            child: Text(section.subtitle,
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+          );
+          Widget banner;
+          switch (v % 4) {
+            case 0: // dégradé horizontal + filet épais
+              banner = Container(
+                height: 48,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: [a.withValues(alpha: 0.30), a.withValues(alpha: 0.04)]),
+                  border: Border(bottom: BorderSide(color: a, width: 2)),
+                ),
+                child: Row(children: [badge, const SizedBox(width: 12), title, const SizedBox(width: 12), sub]),
+              );
+              break;
+            case 1: // bandeau plein couleur
+              banner = Container(
+                height: 46,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                color: a,
+                child: Row(children: [
+                  Icon(section.selectedIcon, size: 20, color: onA),
+                  const SizedBox(width: 10),
+                  Text(section.label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: onA)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(section.subtitle,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: onA.withValues(alpha: 0.85))),
+                  ),
+                ]),
+              );
+              break;
+            case 2: // liseré vertical + fond teinté
+              banner = Container(
+                height: 48,
+                padding: const EdgeInsets.only(right: 14),
+                decoration: BoxDecoration(
+                  color: a.withValues(alpha: 0.12),
+                  border: Border(left: BorderSide(color: a, width: 8)),
+                ),
+                child: Row(children: [const SizedBox(width: 12), badge, const SizedBox(width: 12), title, const SizedBox(width: 12), sub]),
+              );
+              break;
+            default: // fond neutre, soulignement coloré épais
+              banner = Container(
+                height: 48,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerLow,
+                  border: Border(bottom: BorderSide(color: a, width: 4)),
+                ),
+                child: Row(children: [badge, const SizedBox(width: 12), title, const SizedBox(width: 12), sub]),
+              );
+          }
+          // Fond de la page teinté différemment selon la section.
+          final tint = [0.0, 0.05, 0.03, 0.07, 0.04, 0.06, 0.02, 0.05, 0.08][v];
+          return ColoredBox(
+            color: Color.alphaBlend(a.withValues(alpha: tint), themed.scaffoldBackgroundColor),
+            child: Column(children: [banner, Expanded(child: child)]),
           );
         },
       ),
