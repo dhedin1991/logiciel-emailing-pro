@@ -172,6 +172,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
     super.initState();
     _loadData();
     AccountStorage.changes.addListener(_onAccountsChanged);
+    ComposePrefill.instance.activated.addListener(_reloadLists);
     _counterTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() => _counterTick++);
     });
@@ -228,6 +229,24 @@ class _ComposeScreenState extends State<ComposeScreen> {
       _accounts = accounts;
       final same = accounts.where((a) => a.email == keep);
       _selectedAccount = same.isNotEmpty ? same.first : (accounts.isNotEmpty ? accounts.first : null);
+    });
+  }
+
+  /// L'onglet Rédaction redevient actif : on rafraîchit les listes (modèles, signatures, contacts)
+  /// créées ou modifiées ailleurs, sans toucher au message en cours d'écriture.
+  Future<void> _reloadLists() async {
+    final templates = await _templateStorage.loadTemplates();
+    final signatures = await _signatureStorage.loadSignatures();
+    final contacts = await _contactStorage.loadContacts();
+    final contactLists = await _contactListStorage.loadAll();
+    if (!mounted) return;
+    setState(() {
+      _templates = templates;
+      _signatures = signatures;
+      _contacts = contacts;
+      _contactLists = contactLists;
+      final sid = _selectedSignature?.id;
+      _selectedSignature = sid == null ? null : signatures.where((s) => s.id == sid).firstOrNull;
     });
   }
 
@@ -1007,6 +1026,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
   @override
   void dispose() {
     AccountStorage.changes.removeListener(_onAccountsChanged);
+    ComposePrefill.instance.activated.removeListener(_reloadLists);
     _autosaveTimer?.cancel();
     final pendingSubject = _subjectController.text;
     final pendingBody = _bodyController.text;

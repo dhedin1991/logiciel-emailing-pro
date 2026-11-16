@@ -11,7 +11,7 @@ class GmailApi {
   static final _emailRe = RegExp(r'[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}');
 
   static Future<Map<String, String>> headers(EmailAccount account) async {
-    var acc = account;
+    var acc = await _storage.freshest(account);
     if (acc.isAccessTokenExpired) {
       acc = await _auth.refreshAccessToken(acc);
       await _storage.addOrUpdateAccount(acc);

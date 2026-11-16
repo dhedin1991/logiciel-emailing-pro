@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import '../models/contact.dart';
 import '../models/email_draft.dart';
 
@@ -11,6 +12,12 @@ class ComposePrefill {
   static final ComposePrefill instance = ComposePrefill._();
 
   List<Contact>? pendingContacts;
+
+  /// Augmente quand l'onglet Rédaction redevient actif : l'écran recharge alors ses listes
+  /// (modèles, signatures, contacts) sans toucher au message en cours.
+  final ValueNotifier<int> activated = ValueNotifier<int>(0);
+
+  bool get hasPending => pendingContacts != null || pendingDraft != null;
 
   /// Brouillon à rouvrir (depuis la page Brouillons), consommé une seule fois.
   EmailDraft? pendingDraft;

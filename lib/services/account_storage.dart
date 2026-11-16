@@ -40,6 +40,18 @@ class AccountStorage {
     await saveAccounts(accounts);
   }
 
+  /// Version la plus récente du compte enregistrée sur l'appareil (jetons à jour après une
+  /// reconnexion). À défaut, renvoie le compte fourni.
+  Future<EmailAccount> freshest(EmailAccount account) async {
+    try {
+      final same = (await loadAccounts()).where((a) => a.email == account.email);
+      if (same.isNotEmpty) return same.first;
+    } catch (_) {
+      // Lecture impossible : on garde le compte fourni.
+    }
+    return account;
+  }
+
   Future<void> removeAccount(String email) async {
     final accounts = await loadAccounts();
     accounts.removeWhere((a) => a.email == email);

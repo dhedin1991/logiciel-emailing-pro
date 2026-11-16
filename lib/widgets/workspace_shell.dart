@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
+import '../services/compose_prefill.dart';
 import '../services/theme_service.dart';
 
 /// Une section de l'application pouvant s'ouvrir dans l'espace de travail.
@@ -72,6 +73,7 @@ class WorkspaceShellState extends State<WorkspaceShell> {
 
   final List<_WinState> _wins = [];
   final Map<int, Widget> _cache = {};
+  final Map<int, int> _gen = {};
   final List<_WinState> _saved = [];
   Size _area = Size.zero;
   bool _layoutLoaded = false;
@@ -197,10 +199,28 @@ class WorkspaceShellState extends State<WorkspaceShell> {
 
   // ---- Actions (publiques : utilisées par les raccourcis clavier) ----
 
+  /// Une section qu'on rouvre repart de données fraîches (elles ont pu changer ailleurs : envois,
+  /// contacts, modèles...). Rédaction garde le message en cours : elle ne se reconstruit que si on lui
+  /// transmet des contacts ou un brouillon, sinon elle recharge seulement ses listes.
+  void _refreshSection(int section) {
+    if (section == widget.composeSection) {
+      if (ComposePrefill.instance.hasPending) {
+        _cache.remove(section);
+        _gen[section] = (_gen[section] ?? 0) + 1;
+      } else {
+        ComposePrefill.instance.activated.value++;
+      }
+      return;
+    }
+    _cache.remove(section);
+    _gen[section] = (_gen[section] ?? 0) + 1;
+  }
+
   void open(int section) {
     final idx = _wins.indexWhere((w) => w.section == section);
     setState(() {
       if (idx >= 0) {
+        _refreshSection(section);
         final w = _wins.removeAt(idx);
         w.minimized = false;
         _wins.add(w);
@@ -225,8 +245,9 @@ class WorkspaceShellState extends State<WorkspaceShell> {
     _bringToFront(list[(i + 1) % list.length]);
   }
 
-  void _bringToFront(_WinState w) {
+  void _bringToFront(_WinState w, {bool refresh = true}) {
     setState(() {
+      if (refresh && _mode == AppLayoutMode.tabs && !identical(_active, w)) _refreshSection(w.section);
       w.minimized = false;
       _wins.remove(w);
       _wins.add(w);
@@ -671,7 +692,10 @@ class WorkspaceShellState extends State<WorkspaceShell> {
     final rect = _rectFor(w);
     final visible = rect != null;
     final r = rect ?? Rect.zero;
-    final content = _cache.putIfAbsent(w.section, () => widget.buildSection(context, w.section, open));
+    final content = KeyedSubtree(
+      key: ValueKey('c-${w.section}-${_gen[w.section] ?? 0}'),
+      child: _cache.putIfAbsent(w.section, () => widget.buildSection(context, w.section, open)),
+    );
     final tabs = _mode == AppLayoutMode.tabs;
     final floating = _mode == AppLayoutMode.floating;
     final fullBleed = tabs || (floating && w.maximized);
@@ -685,7 +709,7 @@ class WorkspaceShellState extends State<WorkspaceShell> {
         child: Listener(
           behavior: HitTestBehavior.translucent,
           onPointerDown: (_) {
-            if (floating && _wins.isNotEmpty && !identical(_wins.last, w)) _bringToFront(w);
+            if (floating && _wins.isNotEmpty && !identical(_wins.last, w)) _bringToFront(w, refresh: false);
           },
           child: Stack(
             children: [

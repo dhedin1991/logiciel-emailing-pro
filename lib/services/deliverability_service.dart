@@ -22,7 +22,7 @@ class DeliverabilityService {
   final _storage = AccountStorage();
 
   Future<List<BounceInfo>> findBounces(EmailAccount account, {required DateTime since}) async {
-    var acc = account;
+    var acc = await _storage.freshest(account);
     if (acc.isAccessTokenExpired) {
       acc = await _auth.refreshAccessToken(acc);
       await _storage.addOrUpdateAccount(acc);
