@@ -1,7 +1,7 @@
 name: logiciel_emailing_pro
 description: Logiciel professionnel d'envoi d'e-mails multi-comptes
 publish_to: 'none'
-version: 1.3.0+6
+version: 1.4.0+7
 
 environment:
   sdk: '>=3.3.0 <4.0.0'

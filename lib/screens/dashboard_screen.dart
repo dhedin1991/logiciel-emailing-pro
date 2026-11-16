@@ -371,8 +371,9 @@ class _KpiTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final tone = kpi.valueColor ?? kpi.subColor ?? cs.primary;
     return Material(
-      color: cs.surfaceContainerLow,
+      color: Color.alphaBlend(tone.withValues(alpha: 0.10), cs.surfaceContainerLow),
       borderRadius: BorderRadius.circular(8),
       child: InkWell(
         onTap: kpi.onTap,
@@ -380,7 +381,7 @@ class _KpiTile extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            border: Border.all(color: cs.outlineVariant),
+            border: Border.all(color: tone.withValues(alpha: 0.65), width: 1.5),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Column(

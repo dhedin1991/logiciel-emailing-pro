@@ -6,19 +6,36 @@ import 'package:path_provider/path_provider.dart';
 /// Mode d'affichage choisi par l'utilisateur (indépendant du thème système).
 enum AppBrightnessMode { system, light, dark }
 
+/// Densité de l'interface : plus elle est forte, plus on voit de choses à l'écran.
+enum AppDensity { dense, compact, comfortable }
+
+/// Façon d'organiser les sections ouvertes (Windows) : onglets alignés comme dans un
+/// navigateur, fenêtres flottantes, colonnes côte à côte ou mosaïque.
+enum AppLayoutMode { tabs, floating, columns, mosaic }
+
 /// Une palette de couleurs proposée dans "Apparence".
 class AppThemePreset {
   final String id;
   final String label;
   final Color seedColor;
-  const AppThemePreset({required this.id, required this.label, required this.seedColor});
+
+  /// Pour les thèmes « signature » : clair ou sombre imposé (sinon null = au choix).
+  final Brightness? fixedBrightness;
+  const AppThemePreset({required this.id, required this.label, required this.seedColor, this.fixedBrightness});
 }
 
 /// Identifiant du thème « Terminal » (sombre, inspiré de MT5 / TradingView).
 const String terminalThemeId = 'terminal';
+const String lightProThemeId = 'lightpro';
+const String goldThemeId = 'gold';
 
 const List<AppThemePreset> appThemePresets = [
-  AppThemePreset(id: terminalThemeId, label: 'Terminal (sombre, recommandé)', seedColor: Color(0xFF2962FF)),
+  AppThemePreset(
+      id: terminalThemeId, label: 'Terminal Nuit (coloré)', seedColor: Color(0xFF2962FF), fixedBrightness: Brightness.dark),
+  AppThemePreset(
+      id: lightProThemeId, label: 'Clair Professionnel', seedColor: Color(0xFF2457E6), fixedBrightness: Brightness.light),
+  AppThemePreset(
+      id: goldThemeId, label: 'Anthracite et Or', seedColor: Color(0xFFE0B04A), fixedBrightness: Brightness.dark),
   AppThemePreset(id: 'blue', label: 'Bleu professionnel', seedColor: Color(0xFF2563EB)),
   AppThemePreset(id: 'indigo', label: 'Indigo nuit', seedColor: Color(0xFF4F46E5)),
   AppThemePreset(id: 'emerald', label: 'Émeraude', seedColor: Color(0xFF059669)),
@@ -40,6 +57,16 @@ class ThemeService extends ChangeNotifier {
   AppBrightnessMode _mode = AppBrightnessMode.system;
   String? _customLogoPath;
   bool _loaded = false;
+  AppDensity _density = AppDensity.compact;
+  double _zoom = 1.0;
+  AppLayoutMode _layoutMode = AppLayoutMode.tabs;
+
+  static const double minZoom = 0.75;
+  static const double maxZoom = 1.5;
+
+  AppDensity get density => _density;
+  double get zoom => _zoom;
+  AppLayoutMode get layoutMode => _layoutMode;
 
   String get presetId => _presetId;
   AppBrightnessMode get mode => _mode;
@@ -51,7 +78,8 @@ class ThemeService extends ChangeNotifier {
   bool get isTerminal => _presetId == terminalThemeId;
 
   ThemeMode get themeMode {
-    if (isTerminal) return ThemeMode.dark;
+    final fixed = preset.fixedBrightness;
+    if (fixed != null) return fixed == Brightness.dark ? ThemeMode.dark : ThemeMode.light;
     switch (_mode) {
       case AppBrightnessMode.light:
         return ThemeMode.light;
@@ -77,7 +105,7 @@ class ThemeService extends ChangeNotifier {
         final id = data['presetId'] as String?;
         // Première ouverture avec la nouvelle interface : thème Terminal par défaut.
         final uiVersion = (data['uiVersion'] as num?)?.toInt() ?? 1;
-        if (uiVersion < 2) {
+        if (uiVersion < 3) {
           _presetId = terminalThemeId;
         } else if (id != null && appThemePresets.any((p) => p.id == id)) {
           _presetId = id;
@@ -87,6 +115,16 @@ class ThemeService extends ChangeNotifier {
           orElse: () => AppBrightnessMode.system,
         );
         _customLogoPath = data['customLogoPath'] as String?;
+        _density = AppDensity.values.firstWhere(
+          (d) => d.name == data['density'],
+          orElse: () => AppDensity.compact,
+        );
+        _layoutMode = AppLayoutMode.values.firstWhere(
+          (m) => m.name == data['layoutMode'],
+          orElse: () => AppLayoutMode.tabs,
+        );
+        final z = (data['zoom'] as num?)?.toDouble();
+        if (z != null) _zoom = z.clamp(minZoom, maxZoom).toDouble();
       }
     } catch (_) {
       // Valeurs par défaut si le fichier est absent ou corrompu.
@@ -100,7 +138,10 @@ class ThemeService extends ChangeNotifier {
       final file = await _file();
       await file.writeAsString(jsonEncode({
         'presetId': _presetId,
-        'uiVersion': 2,
+        'uiVersion': 3,
+        'density': _density.name,
+        'layoutMode': _layoutMode.name,
+        'zoom': _zoom,
         'mode': _mode.name,
         'customLogoPath': _customLogoPath,
       }));
@@ -112,6 +153,29 @@ class ThemeService extends ChangeNotifier {
   Future<void> setPreset(String id) async {
     if (_presetId == id) return;
     _presetId = id;
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> setDensity(AppDensity d) async {
+    if (_density == d) return;
+    _density = d;
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> setLayoutMode(AppLayoutMode m) async {
+    if (_layoutMode == m) return;
+    _layoutMode = m;
+    notifyListeners();
+    await _save();
+  }
+
+  /// Zoom de toute l'interface, de 75 % à 150 % (par pas de 5 %).
+  Future<void> setZoom(double z) async {
+    final v = ((z.clamp(minZoom, maxZoom) as double) * 20).round() / 20;
+    if ((v - _zoom).abs() < 0.001) return;
+    _zoom = v;
     notifyListeners();
     await _save();
   }
