@@ -34,6 +34,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<String> _dayLabels = List.filled(_trendDays, '');
   Map<String, int> _todayByAccount = {};
   List<SentEmailLog> _recent = [];
+  String _filter = 'all';
 
   @override
   void initState() {
@@ -85,7 +86,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _okTrend = okTrend;
       _koTrend = koTrend;
       _todayByAccount = todayByAccount;
-      _recent = history.take(8).toList();
+      _recent = history.take(40).toList();
       _loading = false;
     });
   }
@@ -172,6 +173,44 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         );
 
+        final total = _okTrend + _koTrend;
+        final donutCard = _Panel(
+          title: 'Taux d\'acceptation ($_trendDays j)',
+          child: Row(
+            children: [
+              SizedBox(
+                width: 110,
+                height: 110,
+                child: CustomPaint(
+                  painter: _DonutPainter(
+                    ok: _okTrend,
+                    ko: _koTrend,
+                    okColor: _okColor,
+                    koColor: _koColor,
+                    trackColor: cs.outlineVariant,
+                  ),
+                  child: Center(
+                    child: Text(_percent(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('$_okTrend acceptés', style: const TextStyle(fontWeight: FontWeight.w700, color: _okColor)),
+                    const SizedBox(height: 4),
+                    Text('$_koTrend échecs', style: const TextStyle(fontWeight: FontWeight.w700, color: _koColor)),
+                    const SizedBox(height: 4),
+                    Text('$total au total', style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+
         final accountsCard = _Panel(
           title: 'Comptes d\'envoi',
           child: _accounts.isEmpty
@@ -240,20 +279,44 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   children: [
                     Expanded(flex: 3, child: chartCard),
                     const SizedBox(width: 12),
-                    Expanded(flex: 2, child: accountsCard),
+                    Expanded(
+                      flex: 2,
+                      child: Column(children: [donutCard, const SizedBox(height: 12), accountsCard]),
+                    ),
                   ],
                 )
               else ...[
                 chartCard,
                 const SizedBox(height: 12),
+                donutCard,
+                const SizedBox(height: 12),
                 accountsCard,
               ],
               const SizedBox(height: 16),
               _Panel(
-                title: 'Activité récente',
-                child: _recent.isEmpty
-                    ? const EmptyState(icon: Icons.inbox_outlined, title: 'Rien à afficher pour l\'instant')
-                    : Column(children: [for (final e in _recent) _recentRow(e, cs)]),
+                title: 'Suivi des envois',
+                trailing: Wrap(
+                  spacing: 6,
+                  children: [
+                    for (final f in const [('all', 'Tous'), ('ok', 'Acceptés'), ('ko', 'Échecs')])
+                      ChoiceChip(
+                        label: Text(f.$2),
+                        selected: _filter == f.$1,
+                        visualDensity: VisualDensity.compact,
+                        onSelected: (_) => setState(() => _filter = f.$1),
+                      ),
+                  ],
+                ),
+                child: Builder(builder: (context) {
+                  final rows = _recent
+                      .where((e) => _filter == 'all' || (_filter == 'ok' ? e.success : !e.success))
+                      .take(15)
+                      .toList();
+                  if (rows.isEmpty) {
+                    return const EmptyState(icon: Icons.inbox_outlined, title: 'Rien à afficher pour l\'instant');
+                  }
+                  return Column(children: [for (final e in rows) _recentRow(e, cs)]);
+                }),
               ),
             ],
           ),
@@ -545,4 +608,34 @@ class _TrendPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _TrendPainter old) =>
       old.ok != ok || old.ko != ko || old.labels != labels || old.okColor != okColor || old.gridColor != gridColor;
+}
+
+class _DonutPainter extends CustomPainter {
+  final int ok;
+  final int ko;
+  final Color okColor;
+  final Color koColor;
+  final Color trackColor;
+  _DonutPainter({required this.ok, required this.ko, required this.okColor, required this.koColor, required this.trackColor});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const stroke = 14.0;
+    final rect = Rect.fromLTWH(stroke / 2, stroke / 2, size.width - stroke, size.height - stroke);
+    final base = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..color = trackColor;
+    canvas.drawArc(rect, 0, math.pi * 2, false, base);
+    final total = ok + ko;
+    if (total == 0) return;
+    final okSweep = math.pi * 2 * ok / total;
+    canvas.drawArc(rect, -math.pi / 2, okSweep, false, base..color = okColor);
+    if (ko > 0) {
+      canvas.drawArc(rect, -math.pi / 2 + okSweep, math.pi * 2 - okSweep, false, base..color = koColor);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DonutPainter old) => old.ok != ok || old.ko != ko;
 }
