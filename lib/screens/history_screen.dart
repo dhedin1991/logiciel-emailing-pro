@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../models/sent_email_log.dart';
 import '../services/history_storage.dart';
 import '../widgets/empty_state.dart';
@@ -177,7 +178,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final t = entry.sentAt;
     final date = '${t.day.toString().padLeft(2, '0')}/${t.month.toString().padLeft(2, '0')}/${t.year}';
     final hour = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-    return Container(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onSecondaryTapDown: (d) => _contextMenu(d.globalPosition, entry),
+      child: Container(
       margin: const EdgeInsets.only(bottom: 4),
       decoration: BoxDecoration(
         color: selected ? cs.primary.withValues(alpha: 0.14) : cs.surfaceContainerLow,
@@ -233,7 +237,28 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ),
         ],
       ),
+    ),
     );
+  }
+
+  Future<void> _contextMenu(Offset position, SentEmailLog entry) async {
+    final box = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final choice = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(position & const Size(1, 1), Offset.zero & box.size),
+      items: [
+        const PopupMenuItem(value: 'to', child: Text('Copier l\'adresse du destinataire')),
+        const PopupMenuItem(value: 'subject', child: Text('Copier l\'objet')),
+        if (entry.errorMessage != null && entry.errorMessage!.isNotEmpty)
+          const PopupMenuItem(value: 'error', child: Text('Copier le message d\'erreur')),
+      ],
+    );
+    if (!mounted || choice == null) return;
+    final text = choice == 'to' ? entry.to : (choice == 'subject' ? entry.subject : (entry.errorMessage ?? ''));
+    await Clipboard.setData(ClipboardData(text: text));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Copié dans le presse-papiers.')));
+    }
   }
 
   @override
