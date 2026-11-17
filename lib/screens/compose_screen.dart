@@ -1408,11 +1408,13 @@ class _ComposeScreenState extends State<ComposeScreen> {
               RichBodyEditor(
                 controller: _quill,
                 height: (MediaQuery.of(context).size.height * 0.42).clamp(300.0, 640.0),
+                bold: SendSettings.instance.boldBody,
               )
             else
               TextField(
                 controller: _bodyController,
                 decoration: const InputDecoration(labelText: 'Message', border: OutlineInputBorder()),
+                style: SendSettings.instance.boldBody ? const TextStyle(fontWeight: FontWeight.bold) : null,
                 maxLines: 10,
               ),
             const SizedBox(height: 12),

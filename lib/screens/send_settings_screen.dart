@@ -101,6 +101,18 @@ class _SendSettingsScreenState extends State<SendSettingsScreen> {
               _row('Arrêter automatiquement à', 'La campagne s\'arrête à ce pourcentage de la limite, pour éviter le blocage du compte', _cfg.stopPercent, '%',
                   (v) => _cfg.stopPercent = v),
             ]),
+            SettingsCard(title: 'MISE EN FORME', icon: Icons.format_bold, color: const Color(0xFF7E57C2), children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Envoyer le texte du message en gras'),
+                subtitle: const Text('S\'applique aux envois simples, en masse, programmés et aux tests. La signature reste telle quelle.'),
+                value: _cfg.boldBody,
+                onChanged: (v) async {
+                  setState(() => _cfg.boldBody = v);
+                  await _cfg.save();
+                },
+              ),
+            ]),
             SettingsCard(title: 'DÉSINSCRIPTION', icon: Icons.unsubscribe_outlined, color: const Color(0xFF009688), children: [
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

@@ -8,7 +8,10 @@ class RichBodyEditor extends StatelessWidget {
   final QuillController controller;
   final double height;
 
-  const RichBodyEditor({super.key, required this.controller, this.height = 420});
+  /// Affiche le texte en gras dans l'éditeur (le message part en gras).
+  final bool bold;
+
+  const RichBodyEditor({super.key, required this.controller, this.height = 420, this.bold = false});
 
   @override
   Widget build(BuildContext context) {
@@ -45,8 +48,9 @@ class RichBodyEditor extends StatelessWidget {
               padding: const EdgeInsets.all(14),
               child: QuillEditor.basic(
                 controller: controller,
-                config: const QuillEditorConfig(
+                config: QuillEditorConfig(
                   placeholder: 'Écrivez votre message…',
+                  customStyles: bold ? _boldStyles(context) : null,
                 ),
               ),
             ),
@@ -55,4 +59,17 @@ class RichBodyEditor extends StatelessWidget {
       ),
     );
   }
+}
+
+DefaultStyles _boldStyles(BuildContext context) {
+  final base = DefaultStyles.getInstance(context).paragraph!;
+  return DefaultStyles(
+    paragraph: DefaultTextBlockStyle(
+      base.style.copyWith(fontWeight: FontWeight.bold),
+      base.horizontalSpacing,
+      base.verticalSpacing,
+      base.lineSpacing,
+      base.decoration,
+    ),
+  );
 }

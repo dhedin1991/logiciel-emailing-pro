@@ -36,6 +36,9 @@ class SendSettings extends ChangeNotifier {
   bool optOutFooter = false;
   String optOutText = 'Si vous ne souhaitez plus recevoir mes messages, répondez simplement « STOP » à cet e-mail.';
 
+  /// Le texte du message part toujours en gras (la signature reste telle quelle).
+  bool boldBody = true;
+
   bool _loaded = false;
 
   Future<File> _file() async {
@@ -61,6 +64,7 @@ class SendSettings extends ChangeNotifier {
           dailyLimitOther = n('dailyLimitOther', dailyLimitOther);
           stopPercent = n('stopPercent', stopPercent);
           optOutFooter = j['optOutFooter'] == true;
+          boldBody = j['boldBody'] != false;
           final t = j['optOutText'];
           if (t is String && t.trim().isNotEmpty) optOutText = t;
         }
@@ -101,6 +105,7 @@ class SendSettings extends ChangeNotifier {
         'dailyLimitOther': dailyLimitOther,
         'stopPercent': stopPercent,
         'optOutFooter': optOutFooter,
+        'boldBody': boldBody,
         'optOutText': optOutText,
       }));
     } catch (_) {
@@ -119,6 +124,7 @@ class SendSettings extends ChangeNotifier {
     dailyLimitOther = 0;
     stopPercent = defaultStopPercent;
     optOutFooter = false;
+    boldBody = true;
     await save();
   }
 

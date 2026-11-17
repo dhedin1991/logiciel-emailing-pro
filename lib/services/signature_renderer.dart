@@ -1,4 +1,5 @@
 import '../models/signature.dart';
+import 'send_settings.dart';
 
 /// Champs d'une signature structurée, dans l'ordre de saisie.
 const signatureFieldLabels = <String, String>{
@@ -130,10 +131,13 @@ class ComposedBody {
 /// [bodyHtml] : corps mis en forme par l'éditeur riche (Windows) ; s'il est
 /// fourni, l'e-mail part en HTML + texte brut (multipart/alternative).
 ComposedBody composeBody(String body, Signature? signature, {String? bodyHtml}) {
-  if (signature == null && bodyHtml == null) return ComposedBody(body, null);
+  // Le message (pas la signature) est envoyé en gras tant que le réglage est actif.
+  final bold = SendSettings.instance.boldBody;
+  if (signature == null && bodyHtml == null && !bold) return ComposedBody(body, null);
   final text = signature == null ? body : '$body\n\n${signatureText(signature)}';
   final inner = bodyHtml ?? _esc(body).replaceAll(RegExp(r'\r?\n'), '<br>');
-  final html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#111827;line-height:1.5;">$inner</div>'
+  final weight = bold ? 'font-weight:bold;' : '';
+  final html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#111827;line-height:1.5;$weight">$inner</div>'
       '${signature == null ? '' : signatureHtml(signature)}';
   return ComposedBody(text, html);
 }

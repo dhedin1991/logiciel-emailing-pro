@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logiciel_emailing_pro/models/signature.dart';
 import 'package:logiciel_emailing_pro/services/signature_renderer.dart';
+import 'package:logiciel_emailing_pro/services/send_settings.dart';
 
 Signature _corporate() => Signature(
       id: '1',
@@ -50,10 +51,26 @@ void main() {
       expect(html, contains('#6b7280'));
     });
 
-    test('sans signature ni mise en forme : texte seul', () {
+    test('sans signature ni mise en forme et sans gras : texte seul', () {
+      SendSettings.instance.boldBody = false;
       final c = composeBody('Bonjour', null);
+      SendSettings.instance.boldBody = true;
       expect(c.text, 'Bonjour');
       expect(c.html, isNull);
+    });
+
+    test('le message part en gras, pas la signature', () {
+      SendSettings.instance.boldBody = true;
+      final c = composeBody('Bonjour', _corporate());
+      expect(c.html, contains('font-weight:bold;">Bonjour</div>'));
+      final sig = c.html!.substring(c.html!.indexOf('Bonjour</div>') + 'Bonjour</div>'.length);
+      expect(sig.contains('font-weight:bold;">'), isFalse);
+    });
+
+    test('sans signature, le message en gras part quand même en HTML', () {
+      SendSettings.instance.boldBody = true;
+      final c = composeBody('Bonjour', null);
+      expect(c.html, contains('font-weight:bold'));
     });
 
     test('avec signature : texte + HTML, corps échappé', () {
