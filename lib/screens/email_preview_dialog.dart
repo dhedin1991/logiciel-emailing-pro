@@ -10,6 +10,7 @@ Future<bool> showEmailPreviewDialog(
   required List<String> attachmentPaths,
   String? note,
   bool noteIsWarning = false,
+  int boldLength = 0,
 }) async {
   final result = await showDialog<bool>(
     context: context,
@@ -46,7 +47,14 @@ Future<bool> showEmailPreviewDialog(
                   border: Border.all(color: Colors.grey.shade300),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Text(body.isEmpty ? '(message vide)' : body),
+                child: body.isEmpty
+                    ? const Text('(message vide)')
+                    : (boldLength <= 0 || boldLength >= body.length
+                        ? Text(body, style: boldLength > 0 ? const TextStyle(fontWeight: FontWeight.bold) : null)
+                        : Text.rich(TextSpan(children: [
+                            TextSpan(text: body.substring(0, boldLength), style: const TextStyle(fontWeight: FontWeight.bold)),
+                            TextSpan(text: body.substring(boldLength)),
+                          ]))),
               ),
             ],
           ),

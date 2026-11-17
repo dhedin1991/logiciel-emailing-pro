@@ -737,6 +737,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
       attachmentPaths: _bulkMode ? const [] : List.of(_attachmentPaths),
       note: quotaNote,
       noteIsWarning: quotaWarning,
+      boldLength: SendSettings.instance.boldBody ? previewBody.length : 0,
     );
     if (confirmed && mounted) {
       await _send();
