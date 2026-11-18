@@ -4,6 +4,7 @@ import 'package:csv/csv.dart';
 import 'package:excel/excel.dart';
 import 'package:uuid/uuid.dart';
 import '../models/contact.dart';
+import 'custom_fields.dart';
 
 /// Une ligne du fichier qui n'a pas pu être importée, avec la raison.
 class RejectedRow {
@@ -33,6 +34,9 @@ class ImportResult {
 class ContactImportService {
   final _uuid = const Uuid();
 
+  /// Champs personnalisés connus pendant l'import (chargés avant la lecture du fichier).
+  List<String> customFieldNames = const [];
+
   static final _emailRe = RegExp(r'^[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}$');
   static final _emailSearch = RegExp(r'[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}');
 
@@ -40,6 +44,7 @@ class ContactImportService {
   Future<List<Contact>> importFromFile(String path) async => (await importFromFileDetailed(path)).contacts;
 
   Future<ImportResult> importFromFileDetailed(String path) async {
+    customFieldNames = await CustomFields().load();
     final extension = path.split('.').last.toLowerCase();
     if (extension == 'csv') return _fromCsv(path);
     if (extension == 'xlsx') return _fromExcel(path);
@@ -221,6 +226,15 @@ class ContactImportService {
     if (nameIdx != -1) used.add(nameIdx);
     final companyIdx = findHeader((h) => h.contains('entreprise') || h.contains('societe') || h.contains('company') || h.contains('organisation'), exclude: used);
     final phoneIdx = findHeader((h) => h.contains('tel') || h.contains('phone') || h.contains('mobile'), exclude: used);
+    // Colonnes dont l'en-tête correspond à un champ personnalisé (ville, secteur…).
+    final customColumns = <String, int>{};
+    for (final field in customFieldNames) {
+      final idx = findHeader((h) => CustomFields.normalize(h) == field, exclude: used);
+      if (idx != -1) {
+        customColumns[field] = idx;
+        used.add(idx);
+      }
+    }
 
     final contacts = <Contact>[];
     final rejected = <RejectedRow>[];
@@ -253,6 +267,10 @@ class ContactImportService {
         email: email,
         company: _cell(row, companyIdx),
         phone: _cell(row, phoneIdx),
+        custom: {
+          for (final e in customColumns.entries)
+            if (_cell(row, e.value).isNotEmpty) e.key: _cell(row, e.value),
+        },
       ));
     }
     return ImportResult(contacts: contacts, rejected: rejected, totalRows: dataRows.length);

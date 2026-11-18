@@ -176,10 +176,17 @@ class BulkSendQueueService extends ChangeNotifier {
       } catch (_) {}
     }
     var processed = 0;
+    var failStreak = 0;
 
     try {
     for (final item in items) {
       if (isCancelled) break;
+      final streakLimit = SendSettings.instance.failStreakStop;
+      if (streakLimit > 0 && failStreak >= streakLimit) {
+        abortReason = 'Campagne arrêtée : $failStreak envois ont échoué d\'affilée. Vérifiez le compte, la connexion '
+            'et les adresses, puis utilisez « Réessayer les échecs » ou relancez les adresses restantes.';
+        break;
+      }
       if (stopAt > 0 && alreadyToday + sentCount >= stopAt) {
         abortReason = 'Limite quotidienne atteinte pour ${account.email} ($stopAt mails sur $dailyLimit). '
             'Reprenez demain : les adresses restantes n\'ont pas été envoyées.';
@@ -310,6 +317,12 @@ class BulkSendQueueService extends ChangeNotifier {
         item.status = QueueItemStatus.cancelled;
         notifyListeners();
         break;
+      }
+
+      if (item.status == QueueItemStatus.failed) {
+        failStreak++;
+      } else if (item.status == QueueItemStatus.sent) {
+        failStreak = 0;
       }
 
       // Progression sauvegardée (reprise possible si l'application s'arrête).

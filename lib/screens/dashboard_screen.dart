@@ -2,7 +2,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../models/email_account.dart';
 import '../models/sent_email_log.dart';
+import '../services/account_health.dart';
 import '../services/account_storage.dart';
+import '../services/reminder_storage.dart';
+import '../services/scheduled_campaign_service.dart';
 import '../services/history_storage.dart';
 import '../services/scheduled_email_storage.dart';
 import '../widgets/empty_state.dart';
@@ -35,6 +38,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Map<String, int> _todayByAccount = {};
   List<SentEmailLog> _recent = [];
   String _filter = 'all';
+  List<_Todo> _todos = [];
 
   @override
   void initState() {
@@ -46,6 +50,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final accounts = await AccountStorage().loadAccounts();
     final history = await HistoryStorage().loadAll();
     final scheduled = await ScheduledEmailStorage().loadAll();
+    final todos = <_Todo>[];
+    try {
+      final expired = AccountHealth.expired.value;
+      for (final a in accounts.where((a) => expired.contains(a.email))) {
+        todos.add(_Todo(Icons.link_off, '${a.email} : connexion expirée, à reconnecter', _koColor, 6));
+      }
+      final due = await ReminderStorage().dueNow();
+      if (due.isNotEmpty) {
+        todos.add(_Todo(Icons.event_note, due.length == 1 ? 'Rappel : ${due.first.title}' : '${due.length} rappels à traiter', const Color(0xFF26C6A0), 10));
+      }
+      final campaigns = await ScheduledCampaignService().loadAll();
+      final n = DateTime.now();
+      final today = campaigns.where((c) => c.sendAt.year == n.year && c.sendAt.month == n.month && c.sendAt.day == n.day).length;
+      if (today > 0) {
+        todos.add(_Todo(Icons.schedule_send, '$today campagne(s) programmée(s) aujourd\'hui (l\'application doit rester ouverte)', const Color(0xFF2F6BFF), -1));
+      }
+    } catch (_) {
+      // Panneau facultatif : en cas de problème de lecture, on n'affiche simplement pas cette ligne.
+    }
     if (!mounted) return;
 
     final now = DateTime.now();
@@ -75,7 +98,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
       }
     }
 
+    final failedToday = history.where((e) => !e.success && DateTime.now().difference(e.sentAt).inHours < 24).length;
+    if (failedToday > 0) {
+      todos.add(_Todo(Icons.error_outline, '$failedToday envoi(s) en échec depuis hier : à vérifier dans l\'Historique', _koColor, 4));
+    }
+
     setState(() {
+      _todos = todos;
       _accounts = accounts;
       _scheduledCount = scheduled.where((e) => !e.sent).length;
       _okByDay = okByDay;
@@ -272,6 +301,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 runSpacing: 12,
                 children: [for (final k in kpis) SizedBox(width: tileW, child: _KpiTile(kpi: k))],
               ),
+              if (_todos.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                _Panel(
+                  title: 'À faire aujourd\'hui',
+                  child: Column(
+                    children: [
+                      for (final t in _todos)
+                        InkWell(
+                          onTap: t.section < 0 ? null : () => widget.onNavigate?.call(t.section),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Row(children: [
+                              Icon(t.icon, size: 18, color: t.color),
+                              const SizedBox(width: 10),
+                              Expanded(child: Text(t.text)),
+                            ]),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               if (wide)
                 Row(
@@ -415,6 +466,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     );
   }
+}
+
+class _Todo {
+  final IconData icon;
+  final String text;
+  final Color color;
+  final int section; // section à ouvrir au clic (-1 = aucune)
+  const _Todo(this.icon, this.text, this.color, this.section);
 }
 
 class _Kpi {

@@ -29,6 +29,10 @@ class SendSettings extends ChangeNotifier {
   int dailyLimitGmail = defaultDailyLimitGmail;
   int dailyLimitOther = 0;
 
+  /// La campagne s'arrête après N échecs d'affilée (0 = jamais) : un problème de compte ou de réseau
+  /// ne doit pas continuer à consommer la liste.
+  int failStreakStop = 5;
+
   /// La campagne s'arrête d'elle-même à ce pourcentage de la limite quotidienne.
   int stopPercent = defaultStopPercent;
 
@@ -63,6 +67,7 @@ class SendSettings extends ChangeNotifier {
           dailyLimitGmail = n('dailyLimitGmail', dailyLimitGmail);
           dailyLimitOther = n('dailyLimitOther', dailyLimitOther);
           stopPercent = n('stopPercent', stopPercent);
+          failStreakStop = n('failStreakStop', failStreakStop);
           optOutFooter = j['optOutFooter'] == true;
           boldBody = j['boldBody'] != false;
           final t = j['optOutText'];
@@ -87,6 +92,7 @@ class SendSettings extends ChangeNotifier {
     dailyLimitGmail = dailyLimitGmail.clamp(0, 1000000);
     dailyLimitOther = dailyLimitOther.clamp(0, 1000000);
     stopPercent = stopPercent.clamp(10, 100);
+    failStreakStop = failStreakStop.clamp(0, 1000);
   }
 
   Future<void> save() async {
@@ -104,6 +110,7 @@ class SendSettings extends ChangeNotifier {
         'dailyLimitGmail': dailyLimitGmail,
         'dailyLimitOther': dailyLimitOther,
         'stopPercent': stopPercent,
+        'failStreakStop': failStreakStop,
         'optOutFooter': optOutFooter,
         'boldBody': boldBody,
         'optOutText': optOutText,
@@ -125,6 +132,7 @@ class SendSettings extends ChangeNotifier {
     stopPercent = defaultStopPercent;
     optOutFooter = false;
     boldBody = true;
+    failStreakStop = 5;
     await save();
   }
 

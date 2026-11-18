@@ -453,6 +453,27 @@ class _ComposeScreenState extends State<ComposeScreen> {
     controller.selection = TextSelection.collapsed(offset: insertAt + snippet.content.length);
   }
 
+  /// Insère {{champ}} au curseur : champs de base + champs personnalisés.
+  Future<void> _openFieldPicker() async {
+    final custom = await CustomFields().load();
+    if (!mounted) return;
+    final fields = <String>['nom', 'email', 'entreprise', ...custom];
+    final chosen = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Insérer un champ'),
+        children: [
+          for (final f in fields)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, f),
+              child: Text('{{$f}}${CustomFields.reserved.contains(f) ? '' : '   (personnalisé)'}'),
+            ),
+        ],
+      ),
+    );
+    if (chosen != null) _insertSnippet(Snippet(id: '', label: chosen, content: '{{$chosen}}'));
+  }
+
   Future<void> _openSnippets() async {
     final snippets = await _snippetStorage.loadSnippets();
     if (!mounted) return;
@@ -1507,6 +1528,12 @@ class _ComposeScreenState extends State<ComposeScreen> {
               onPressed: _openSnippets,
               icon: const Icon(Icons.short_text),
               label: const Text('Textes courts'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _openFieldPicker,
+              icon: const Icon(Icons.data_object),
+              label: const Text('Insérer un champ ({{nom}}…)'),
             ),
             const SizedBox(height: 12),
     ];

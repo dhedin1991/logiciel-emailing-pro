@@ -92,6 +92,8 @@ class _SendSettingsScreenState extends State<SendSettingsScreen> {
               _row('Durée de cette pause', 'Temps d\'attente à chaque pause longue', _cfg.pauseSeconds, 's', (v) => _cfg.pauseSeconds = v),
               _row('Nouvelles tentatives en cas d\'échec', 'Nombre d\'essais supplémentaires pour une adresse qui échoue', _cfg.maxRetries, 'fois',
                   (v) => _cfg.maxRetries = v),
+              _row('Arrêt après des échecs d\'affilée', 'La campagne s\'arrête seule si autant d\'envois échouent à la suite (0 = jamais)', _cfg.failStreakStop, 'échecs',
+                  (v) => _cfg.failStreakStop = v),
             ]),
             SettingsCard(title: 'QUOTAS PAR COMPTE', icon: Icons.shield_outlined, color: const Color(0xFFFF9800), children: [
               _row('Limite quotidienne Gmail', 'Environ 500 mails par jour pour un compte gratuit (0 = pas de limite)', _cfg.dailyLimitGmail, 'mails/jour',
