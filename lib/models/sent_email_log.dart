@@ -10,6 +10,12 @@ class SentEmailLog {
   /// Message d'origine gardé dans l'archive (null pour les envois plus anciens).
   final String? messageId;
 
+  /// Copie / copie cachée du message (pour la règle « même message, même adresse, même jour »).
+  final String? cc;
+
+  /// Empreinte du texte envoyé (null pour les envois d'avant la version 1.15).
+  final String? bodyHash;
+
   SentEmailLog({
     required this.id,
     required this.accountEmail,
@@ -19,6 +25,8 @@ class SentEmailLog {
     required this.success,
     this.errorMessage,
     this.messageId,
+    this.cc,
+    this.bodyHash,
   });
 
   Map<String, dynamic> toJson() => {
@@ -30,6 +38,8 @@ class SentEmailLog {
         'success': success,
         'errorMessage': errorMessage,
         if (messageId != null) 'messageId': messageId,
+        if (cc != null && cc!.isNotEmpty) 'cc': cc,
+        if (bodyHash != null && bodyHash!.isNotEmpty) 'bodyHash': bodyHash,
       };
 
   factory SentEmailLog.fromJson(Map<String, dynamic> json) => SentEmailLog(
@@ -41,5 +51,7 @@ class SentEmailLog {
         success: json['success'] as bool,
         errorMessage: json['errorMessage'] as String?,
         messageId: json['messageId'] as String?,
+        cc: json['cc'] as String?,
+        bodyHash: json['bodyHash'] as String?,
       );
 }

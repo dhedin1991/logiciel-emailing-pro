@@ -35,6 +35,7 @@ class GmailSendService {
     List<MimeAttachment>? preloadedAttachments,
     Map<String, String> extraHeaders = const {},
     String? messageId,
+    String? bodyHash,
   }) async {
     // Toujours repartir de la version la plus récente du compte : une reconnexion faite entre-temps
     // (Paramètres > Comptes) renouvelle les jetons, et la copie gardée par un écran ouvert serait périmée.
@@ -110,6 +111,8 @@ class GmailSendService {
         success: false,
         errorMessage: e.toString(),
         messageId: messageId,
+        cc: _copies(cc, bcc),
+        bodyHash: bodyHash,
       ));
       rethrow;
     }
@@ -122,6 +125,13 @@ class GmailSendService {
       sentAt: DateTime.now(),
       success: true,
       messageId: messageId,
+      cc: _copies(cc, bcc),
+      bodyHash: bodyHash,
     ));
+  }
+
+  static String? _copies(String? cc, String? bcc) {
+    final all = [cc, bcc].where((e) => e != null && e.trim().isNotEmpty).join(', ');
+    return all.isEmpty ? null : all;
   }
 }

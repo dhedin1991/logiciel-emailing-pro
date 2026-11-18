@@ -30,6 +30,7 @@ import '../services/contact_storage.dart';
 import '../services/email_dispatch_service.dart';
 import '../services/scheduled_email_storage.dart';
 import '../services/history_storage.dart';
+import '../services/duplicate_guard.dart';
 import '../services/template_storage.dart';
 import '../services/signature_storage.dart';
 import '../services/signature_renderer.dart';
@@ -579,6 +580,35 @@ class _ComposeScreenState extends State<ComposeScreen> {
         contact.custom);
   }
 
+  /// Contacts qui ont déjà reçu CE message aujourd'hui (même objet ou même texte, n'importe quel compte).
+  /// En cas de doute sur la lecture de l'historique, aucun n'est retiré ici : le verrou d'envoi tranche.
+  Future<Set<String>> _todaysDuplicateContactIds(List<Contact> recipients) async {
+    final ids = <String>{};
+    try {
+      final history = await HistoryStorage().loadAll();
+      final now = DateTime.now();
+      final html = _richHtml();
+      for (final c in recipients) {
+        final item = QueueEmailItem(
+            contactId: c.id, name: c.name, email: c.email, company: c.company, custom: c.custom);
+        final composed = composeFinalBody(
+          _personalizeItem(_bodyController.text, item),
+          _selectedSignature,
+          html == null ? null : _personalizeItemHtml(html, item),
+        );
+        final found = findDuplicateAddresses(
+          history: history,
+          addresses: [c.email],
+          subject: _personalizeItem(_subjectController.text, item),
+          bodyHash: bodyFingerprint(composed.text),
+          now: now,
+        );
+        if (found.isNotEmpty) ids.add(c.id);
+      }
+    } catch (_) {}
+    return ids;
+  }
+
   Future<void> _pickAttachments() async {
     final result = await FilePicker.platform.pickFiles(allowMultiple: true);
     if (result == null || !mounted) return;
@@ -743,11 +773,38 @@ class _ComposeScreenState extends State<ComposeScreen> {
     var previewSubject = _subjectController.text;
     var previewBody = _bodyController.text;
     var toDisplay = _toController.text;
+    var duplicateIds = <String>{};
+    if (!_bulkMode && _scheduledFor == null) {
+      // Règle absolue : jamais le même message deux fois dans la journée à la même adresse.
+      final addrs = {...extractAddresses(_toController.text), ...extractAddresses(_ccController.text)};
+      final composedNow = composeBody(_bodyController.text, _selectedSignature, bodyHtml: _richHtml());
+      final dup = findDuplicateAddresses(
+        history: await HistoryStorage().loadAll(),
+        addresses: addrs,
+        subject: _subjectController.text,
+        bodyHash: bodyFingerprint(composedNow.text),
+        now: DateTime.now(),
+      );
+      if (dup.isNotEmpty) {
+        if (!mounted) return;
+        setState(() {
+          _statusMessage = 'Envoi bloqué : ${dup.join(', ')} a déjà reçu ce message aujourd\'hui '
+              '(même objet ou même texte, quel que soit le compte). Modifiez le message ou réessayez demain.';
+          _statusIsError = true;
+        });
+        return;
+      }
+    }
+    if (_bulkMode && _scheduledFor == null) {
+      duplicateIds = await _todaysDuplicateContactIds(
+          _contacts.where((c) => _selectedContactIds.contains(c.id) && !_isUnsubscribed(c)).toList());
+    }
     if (_bulkMode) {
       final selected = _contacts.where((c) => _selectedContactIds.contains(c.id)).toList();
       final excluded = selected.where(_isUnsubscribed).length;
-      toDisplay = '${selected.length - excluded} destinataire(s)'
-          '${excluded > 0 ? ' ($excluded « Ne plus contacter » exclu(s))' : ''}';
+      toDisplay = '${selected.length - excluded - duplicateIds.length} destinataire(s)'
+          '${excluded > 0 ? ' ($excluded « Ne plus contacter » exclu(s))' : ''}'
+          '${duplicateIds.isNotEmpty ? ' (${duplicateIds.length} ignoré(s) : déjà reçu ce message aujourd\'hui)' : ''}';
       // Aperçu tel que le recevra le premier destinataire ({{nom}}, {{email}}, {{entreprise}} remplacés).
       final first = selected.where((c) => !_isUnsubscribed(c)).firstOrNull;
       if (first != null) {
@@ -762,7 +819,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
     if (_bulkMode) {
       try {
         final acc = _selectedAccount!;
-        final total = _contacts.where((c) => _selectedContactIds.contains(c.id) && !_isUnsubscribed(c)).length;
+        final total = _contacts.where((c) => _selectedContactIds.contains(c.id) && !_isUnsubscribed(c) && !duplicateIds.contains(c.id)).length;
         final sampled = _sampleFirst && !_abTest && _scheduledFor == null && total >= 20;
         final count = sampled ? (total * 0.1).ceil().clamp(5, 50) : total;
         final limit = SendSettings.instance.dailyLimitFor(acc.provider);
@@ -873,6 +930,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
         body: composed.text,
         htmlBody: composed.html,
         attachmentPaths: List.of(_attachmentPaths),
+        isTest: true,
       );
       if (!mounted) return;
       setState(() {
@@ -969,6 +1027,25 @@ class _ComposeScreenState extends State<ComposeScreen> {
         content: Text('$excludedCount contact(s) « Ne plus contacter » exclu(s) de l\'envoi.'),
         duration: const Duration(seconds: 4),
       ));
+    }
+    // Règle absolue : jamais le même message deux fois dans la journée à la même adresse.
+    // (Un envoi programmé est vérifié au moment du départ : l'historique d'aujourd'hui ne le concerne pas.)
+    final todaysDuplicates = _scheduledFor != null ? <String>{} : await _todaysDuplicateContactIds(recipients);
+    if (todaysDuplicates.isNotEmpty) {
+      recipients.removeWhere((c) => todaysDuplicates.contains(c.id));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('${todaysDuplicates.length} adresse(s) ignorée(s) : elles ont déjà reçu ce message aujourd\'hui.'),
+          duration: const Duration(seconds: 6),
+        ));
+      }
+      if (recipients.isEmpty) {
+        setState(() {
+          _statusMessage = 'Rien n\'est parti : toutes les adresses ont déjà reçu ce message aujourd\'hui.';
+          _statusIsError = true;
+        });
+        return;
+      }
     }
     if (recipients.isEmpty) {
       setState(() {

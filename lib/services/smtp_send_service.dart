@@ -53,6 +53,7 @@ class SmtpSendService {
     PersistentConnection? connection,
     Map<String, String> extraHeaders = const {},
     String? messageId,
+    String? bodyHash,
   }) async {
     try {
       final toList = MimeUtils.parseAddresses(to, field: 'Destinataire');
@@ -89,6 +90,8 @@ class SmtpSendService {
         success: false,
         errorMessage: e.toString(),
         messageId: messageId,
+        cc: _copies(cc, bcc),
+        bodyHash: bodyHash,
       ));
       rethrow;
     }
@@ -101,6 +104,13 @@ class SmtpSendService {
       sentAt: DateTime.now(),
       success: true,
       messageId: messageId,
+      cc: _copies(cc, bcc),
+      bodyHash: bodyHash,
     ));
+  }
+
+  static String? _copies(String? cc, String? bcc) {
+    final all = [cc, bcc].where((e) => e != null && e.trim().isNotEmpty).join(', ');
+    return all.isEmpty ? null : all;
   }
 }

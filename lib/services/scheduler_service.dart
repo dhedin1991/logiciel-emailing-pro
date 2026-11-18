@@ -1,6 +1,7 @@
 import 'dart:async';
 import '../models/scheduled_email.dart';
 import 'account_storage.dart';
+import 'duplicate_guard.dart';
 import 'email_dispatch_service.dart';
 import 'scheduled_email_storage.dart';
 import 'log_service.dart';
@@ -122,6 +123,22 @@ class SchedulerService {
           }
           await LogService().log('Envoi programmé réussi vers ${email.to}, compte ${email.accountEmail}'
               '${email.recurrence != null ? ' (récurrent : ${email.recurrence})' : ''}');
+        } on DuplicateSendException catch (e) {
+          // Déjà reçu aujourd'hui : on ne renvoie pas. Un envoi récurrent passe à sa prochaine date.
+          if (email.recurrence != null) {
+            await _storage.update(email.copyWith(
+              sendAt: _nextOccurrence(email.sendAt, email.recurrence!, now),
+              failCount: 0,
+              errorMessage: 'Occurrence du jour ignorée : ${e.toString()}',
+            ));
+          } else {
+            await _storage.update(email.copyWith(
+              errorMessage: e.toString(),
+              failCount: maxFailures,
+              lastAttemptAt: now,
+            ));
+          }
+          await LogService().log('Envoi programmé ignoré (doublon du jour) vers ${email.to} : ${e.toString()}');
         } catch (e) {
           final failures = email.failCount + 1;
           final gaveUp = failures >= maxFailures;

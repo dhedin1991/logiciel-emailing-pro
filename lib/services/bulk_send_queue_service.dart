@@ -6,6 +6,7 @@ import '../models/contact.dart';
 import '../models/email_account.dart';
 import '../models/queue_email_item.dart';
 import '../models/signature.dart';
+import 'duplicate_guard.dart';
 import 'email_dispatch_service.dart';
 import 'gmail_auth_service.dart';
 import 'history_storage.dart';
@@ -19,6 +20,21 @@ import 'signature_renderer.dart';
 /// vérification -> journalisation -> passage au suivant). Ne remplace
 /// aucun service existant : EmailDispatchService reste le seul point
 /// d'envoi réel, ce module l'orchestre simplement un destinataire à la fois.
+/// Message tel qu'il part réellement (signature + pied de page de désinscription).
+/// Partagé avec l'aperçu pour que la vérification des doublons voie exactement le même texte.
+ComposedBody composeFinalBody(String personalizedBody, Signature? signature, String? personalizedHtml) {
+  final baseComposed = composeBody(personalizedBody, signature, bodyHtml: personalizedHtml);
+  final optOut = SendSettings.instance;
+  return optOut.optOutFooter
+      ? ComposedBody(
+          '${baseComposed.text}\n\n--\n${optOut.optOutText}',
+          baseComposed.html == null
+              ? null
+              : '${baseComposed.html}<p style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6b7280;">${escapeHtml(optOut.optOutText)}</p>',
+        )
+      : baseComposed;
+}
+
 class BulkSendQueueService extends ChangeNotifier {
   final EmailDispatchService _dispatchService;
   BulkSendQueueService({EmailDispatchService? dispatchService})
@@ -99,6 +115,7 @@ class BulkSendQueueService extends ChangeNotifier {
 
   int get totalCount => items.length;
   int get sentCount => items.where((i) => i.status == QueueItemStatus.sent).length;
+  int get duplicateCount => items.where((i) => i.status == QueueItemStatus.skipped && (i.lastError ?? '').contains('déjà reçu')).length;
   int get failedCount => items.where((i) => i.status == QueueItemStatus.failed).length;
   int get remainingCount => items
       .where((i) => i.status == QueueItemStatus.waiting || i.status == QueueItemStatus.retrying)
@@ -209,6 +226,7 @@ class BulkSendQueueService extends ChangeNotifier {
 
       var attempt = 0;
       var success = false;
+      var duplicateSkipped = false;
 
       while (attempt <= maxRetries && !success && !isCancelled) {
         attempt++;
@@ -221,16 +239,7 @@ class BulkSendQueueService extends ChangeNotifier {
         final personalizedHtml = htmlBodyTemplate == null
             ? null
             : (personalizeHtml ?? personalize)(htmlBodyTemplate, item);
-        final baseComposed = composeBody(personalizedBody, signatureGetter(), bodyHtml: personalizedHtml);
-        final optOut = SendSettings.instance;
-        final composed = optOut.optOutFooter
-            ? ComposedBody(
-                '${baseComposed.text}\n\n--\n${optOut.optOutText}',
-                baseComposed.html == null
-                    ? null
-                    : '${baseComposed.html}<p style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6b7280;">${escapeHtml(optOut.optOutText)}</p>',
-              )
-            : baseComposed;
+        final composed = composeFinalBody(personalizedBody, signatureGetter(), personalizedHtml);
 
         item.status = QueueItemStatus.connectingSmtp;
         _notifyThrottled();
@@ -279,6 +288,22 @@ class BulkSendQueueService extends ChangeNotifier {
             durationMs: stopwatch.elapsedMilliseconds,
           ));
           if (logs.length > _maxLogs) logs.removeRange(_maxLogs, logs.length);
+        } on DuplicateSendException catch (e) {
+          // Règle « même message, même adresse, même jour » : pas un échec, pas de nouvel essai.
+          stopwatch.stop();
+          item.status = QueueItemStatus.skipped;
+          item.lastError = e.toString();
+          logs.insert(0, QueueLogEntry(
+            time: DateTime.now(),
+            email: item.email,
+            smtpServer: 'Ignoré (déjà reçu aujourd\'hui)',
+            success: false,
+            durationMs: 0,
+            errorMessage: e.toString(),
+          ));
+          if (logs.length > _maxLogs) logs.removeRange(_maxLogs, logs.length);
+          duplicateSkipped = true;
+          break;
         } catch (e) {
           stopwatch.stop();
           item.lastError = e.toString();
@@ -317,6 +342,13 @@ class BulkSendQueueService extends ChangeNotifier {
           }
         }
         _notifyThrottled();
+      }
+
+      if (duplicateSkipped) {
+        try {
+          await onProgress?.call(items);
+        } catch (_) {}
+        continue; // aucun envoi : pas de délai à attendre
       }
 
       if (isCancelled) {
@@ -363,7 +395,7 @@ class BulkSendQueueService extends ChangeNotifier {
     isRunning = false;
     notifyListeners();
     await LogService().log(
-        'Envoi en masse terminé : $sentCount envoyé(s), $failedCount échec(s) sur $totalCount, compte ${_lastAccount?.email ?? '?'}');
+        'Envoi en masse terminé : $sentCount envoyé(s), $failedCount échec(s), $duplicateCount ignoré(s) (déjà reçu aujourd\'hui) sur $totalCount, compte ${_lastAccount?.email ?? '?'}');
   }
 
   bool get canRetryFailed => !isRunning && failedCount > 0 && _lastAccount != null;

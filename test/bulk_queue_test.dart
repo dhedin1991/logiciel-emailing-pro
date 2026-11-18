@@ -27,6 +27,8 @@ class _FakeDispatch implements EmailDispatchService {
     List<MimeAttachment>? preloadedAttachments,
     PersistentConnection? smtpConnection,
     Map<String, String> extraHeaders = const {},
+    String? messageId,
+    bool isTest = false,
   }) async {
     lastHeaders = extraHeaders;
     if (failFor.contains(to)) throw Exception('refusé');
