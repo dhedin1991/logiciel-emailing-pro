@@ -174,6 +174,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
   final _hourlyCapController = TextEditingController(text: '100');
   bool _randomDelay = true;
   bool _abTest = false;
+  bool _sampleFirst = false;
   final _subjectBController = TextEditingController();
 
   @override
@@ -739,12 +740,14 @@ class _ComposeScreenState extends State<ComposeScreen> {
     if (_bulkMode) {
       try {
         final acc = _selectedAccount!;
-        final count = _contacts.where((c) => _selectedContactIds.contains(c.id) && !_isUnsubscribed(c)).length;
+        final total = _contacts.where((c) => _selectedContactIds.contains(c.id) && !_isUnsubscribed(c)).length;
+        final sampled = _sampleFirst && !_abTest && _scheduledFor == null && total >= 20;
+        final count = sampled ? (total * 0.1).ceil().clamp(5, 50) : total;
         final limit = SendSettings.instance.dailyLimitFor(acc.provider);
         if (limit > 0) {
           final today = await HistoryStorage().countSuccessToday(acc.email);
           final left = limit - today;
-          quotaNote = '$count envoi(s) prévu(s). Aujourd\'hui : $today déjà envoyé(s) sur $limit '
+          quotaNote = '${sampled ? 'Échantillon : $count sur $total partent maintenant. ' : ''}$count envoi(s) prévu(s). Aujourd\'hui : $today déjà envoyé(s) sur $limit '
               '(limite de ${acc.email}), il reste $left.';
           if (count > left) {
             quotaWarning = true;
@@ -954,6 +957,24 @@ class _ComposeScreenState extends State<ComposeScreen> {
       return;
     }
 
+    if (_sampleFirst && _abTest) {
+      setState(() {
+        _statusMessage = 'Choisissez soit l\'envoi en deux temps, soit le test A/B, pas les deux.';
+        _statusIsError = true;
+      });
+      return;
+    }
+    // Envoi en deux temps : un échantillon part maintenant, le reste attend votre feu vert.
+    var restForLater = <Contact>[];
+    if (_sampleFirst && _scheduledFor == null && recipients.length >= 20) {
+      final shuffled = List.of(recipients)..shuffle();
+      final n = (recipients.length * 0.1).ceil().clamp(5, 50);
+      restForLater = shuffled.sublist(n);
+      recipients
+        ..clear()
+        ..addAll(shuffled.sublist(0, n));
+    }
+
     if (_selectedAccount!.provider == 'gmail') {
       final sentTodayByThisAccount =
           await HistoryStorage().countSuccessToday(_selectedAccount!.email);
@@ -1126,6 +1147,19 @@ class _ComposeScreenState extends State<ComposeScreen> {
       builder: (context) => BulkSendProgressPanel(queue: queue),
     );
 
+    if (restForLater.isNotEmpty) {
+      // Le message, les pièces jointes et le reste de la liste restent prêts pour la 2e étape.
+      setState(() {
+        _selectedContactIds
+          ..clear()
+          ..addAll(restForLater.map((c) => c.id));
+        _statusMessage = 'Échantillon de ${recipients.length} envoi(s) lancé. ${restForLater.length} contact(s) restent '
+            'sélectionnés : vérifiez l\'Historique (échecs, refus d\'adresse), puis cliquez sur Envoyer pour le reste.';
+        _statusIsError = false;
+        _sampleFirst = false; // la 2e étape part en entier, sans nouveau tirage
+      });
+      return;
+    }
     setState(() {
       _selectedContactIds.clear();
       _subjectController.clear();
@@ -1408,6 +1442,15 @@ class _ComposeScreenState extends State<ComposeScreen> {
                   controller: _subjectBController,
                   decoration: const InputDecoration(labelText: 'Objet B (l\'objet ci-dessus est l\'objet A)', border: OutlineInputBorder()),
                 ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('Envoi en deux temps (échantillon d\'abord)'),
+                subtitle: const Text('À partir de 20 destinataires : envoie d\'abord à 10 % (5 à 50 personnes) tirés au hasard. '
+                    'Le message et le reste de la liste restent prêts : vérifiez l\'Historique, puis envoyez le reste.'),
+                value: _sampleFirst,
+                onChanged: (v) => setState(() => _sampleFirst = v),
+              ),
             ],
             const SizedBox(height: 12),
             Row(
