@@ -33,6 +33,7 @@ import 'services/reminder_storage.dart';
 import 'screens/attachments_screen.dart';
 import 'screens/reminders_screen.dart';
 import 'screens/custom_fields_screen.dart';
+import 'widgets/zoom_scope.dart';
 import 'services/sync_service.dart';
 import 'services/trash_restorers.dart';
 
@@ -229,48 +230,6 @@ ThemeData buildAppTheme(Brightness brightness, AppThemePreset preset, AppDensity
   );
 }
 
-/// Zoom de toute l'application (75 % à 150 %) : on agrandit ou réduit le rendu
-/// et on informe les écrans de leur nouvelle taille « logique ».
-class _ZoomScope extends StatelessWidget {
-  final double zoom;
-  final Widget child;
-  const _ZoomScope({required this.zoom, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    if ((zoom - 1).abs() < 0.001) return child;
-    return LayoutBuilder(
-      builder: (context, c) {
-        final mq = MediaQuery.of(context);
-        final w = c.maxWidth / zoom;
-        final h = c.maxHeight / zoom;
-        return ClipRect(
-          child: Transform.scale(
-            scale: zoom,
-            alignment: Alignment.topLeft,
-            child: OverflowBox(
-              alignment: Alignment.topLeft,
-              minWidth: w,
-              maxWidth: w,
-              minHeight: h,
-              maxHeight: h,
-              child: MediaQuery(
-                data: mq.copyWith(
-                  size: Size(w, h),
-                  padding: mq.padding / zoom,
-                  viewPadding: mq.viewPadding / zoom,
-                  viewInsets: mq.viewInsets / zoom,
-                ),
-                child: child,
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
 class EmailingProApp extends StatefulWidget {
   const EmailingProApp({super.key});
 
@@ -312,7 +271,7 @@ class _EmailingProAppState extends State<EmailingProApp> {
           debugShowCheckedModeBanner: false,
           theme: buildAppTheme(Brightness.light, svc.preset, svc.density),
           darkTheme: buildAppTheme(Brightness.dark, svc.preset, svc.density),
-          builder: (context, child) => _ZoomScope(zoom: svc.zoom, child: child ?? const SizedBox.shrink()),
+          builder: (context, child) => ZoomScope(zoom: svc.zoom, child: child ?? const SizedBox.shrink()),
           themeMode: ThemeService.instance.themeMode,
           locale: const Locale('fr'),
           localizationsDelegates: FlutterQuillLocalizations.localizationsDelegates,
