@@ -16,6 +16,7 @@ import '../widgets/daily_send_counter.dart';
 import '../services/campaign_recovery_service.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../services/net_utils.dart';
 import 'package:uuid/uuid.dart';
 import '../models/contact.dart';
 import '../models/contact_list.dart';
@@ -637,6 +638,22 @@ class _ComposeScreenState extends State<ComposeScreen> {
         _statusMessage = 'Sélectionnez un compte expéditeur avant d\'envoyer.';
         _statusIsError = true;
       });
+      return;
+    }
+    if (!await isOnline()) {
+      if (!mounted) return;
+      final save = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Pas de connexion Internet'),
+          content: const Text('Le message ne peut pas partir maintenant. Vous pouvez l\'enregistrer en brouillon et l\'envoyer plus tard, quand la connexion sera revenue.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Fermer')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Enregistrer en brouillon')),
+          ],
+        ),
+      );
+      if (save == true) await _saveDraft();
       return;
     }
     if (_subjectController.text.trim().isEmpty) {

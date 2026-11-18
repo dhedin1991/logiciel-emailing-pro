@@ -28,3 +28,14 @@ Future<T> withRetry<T>(
 
 /// Délai maximum standard pour un appel réseau simple.
 const networkTimeout = Duration(seconds: 30);
+
+/// Vrai si Internet répond (résolution d'un nom connu, 5 secondes au plus).
+/// Faux en cas de doute : sert seulement à prévenir avant un envoi.
+Future<bool> isOnline() async {
+  try {
+    final r = await InternetAddress.lookup('www.google.com').timeout(const Duration(seconds: 5));
+    return r.isNotEmpty && r.first.rawAddress.isNotEmpty;
+  } catch (_) {
+    return false;
+  }
+}
