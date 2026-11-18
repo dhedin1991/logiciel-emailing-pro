@@ -24,6 +24,9 @@ class Contact {
   final String status;
   final DateTime createdAt;
 
+  /// Valeurs des champs personnalisés (nom du champ → valeur).
+  final Map<String, String> custom;
+
   Contact({
     required this.id,
     required this.name,
@@ -34,6 +37,7 @@ class Contact {
     this.note = '',
     this.status = '',
     DateTime? createdAt,
+    this.custom = const {},
   }) : createdAt = createdAt ?? DateTime.now();
 
   /// Domaine déduit de l'adresse e-mail (ex : "exemple.fr").
@@ -53,6 +57,7 @@ class Contact {
     List<String>? tags,
     String? note,
     String? status,
+    Map<String, String>? custom,
   }) =>
       Contact(
         id: id,
@@ -64,6 +69,7 @@ class Contact {
         note: note ?? this.note,
         status: status ?? this.status,
         createdAt: createdAt,
+        custom: custom ?? this.custom,
       );
 
   Map<String, dynamic> toJson() => {
@@ -76,6 +82,7 @@ class Contact {
         'note': note,
         'status': status,
         'createdAt': createdAt.toIso8601String(),
+        if (custom.isNotEmpty) 'custom': custom,
       };
 
   factory Contact.fromJson(Map<String, dynamic> json) => Contact(
@@ -88,5 +95,8 @@ class Contact {
         note: json['note'] as String? ?? '',
         status: json['status'] as String? ?? '',
         createdAt: json['createdAt'] != null ? DateTime.parse(json['createdAt'] as String) : DateTime.now(),
+        custom: json['custom'] is Map
+            ? (json['custom'] as Map).map((k, v) => MapEntry(k.toString(), v?.toString() ?? ''))
+            : const {},
       );
 }

@@ -113,7 +113,7 @@ class BulkSendQueueService extends ChangeNotifier {
   void configure({required List<Contact> contacts, int minDelayMs = 1500, int maxDelayMs = 1500, int maxRetries = 1, int maxPerHour = 0}) {
     items
       ..clear()
-      ..addAll(contacts.map((c) => QueueEmailItem(contactId: c.id, name: c.name, email: c.email, company: c.company)));
+      ..addAll(contacts.map((c) => QueueEmailItem(contactId: c.id, name: c.name, email: c.email, company: c.company, custom: c.custom)));
     logs.clear();
     this.minDelayMs = minDelayMs;
     this.maxDelayMs = maxDelayMs.clamp(minDelayMs, 1 << 30);

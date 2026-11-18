@@ -38,6 +38,7 @@ import '../services/send_jobs_manager.dart';
 import '../services/draft_storage.dart';
 import '../models/email_draft.dart';
 import '../services/snippet_storage.dart';
+import '../services/custom_fields.dart';
 import '../models/snippet.dart';
 import '../services/compose_prefill.dart';
 import '../services/log_service.dart';
@@ -138,10 +139,13 @@ class _ComposeScreenState extends State<ComposeScreen> {
   }
 
   /// Version HTML de la personnalisation : les valeurs insérées sont échappées.
-  String _personalizeItemHtml(String text, QueueEmailItem item) => text
-      .replaceAll('{{nom}}', escapeHtml(item.name))
-      .replaceAll('{{email}}', escapeHtml(item.email))
-      .replaceAll('{{entreprise}}', escapeHtml(item.company));
+  String _personalizeItemHtml(String text, QueueEmailItem item) => applyCustomFields(
+      text
+          .replaceAll('{{nom}}', escapeHtml(item.name))
+          .replaceAll('{{email}}', escapeHtml(item.email))
+          .replaceAll('{{entreprise}}', escapeHtml(item.company)),
+      item.custom,
+      html: true);
 
   List<EmailAccount> _accounts = [];
   EmailAccount? _selectedAccount;
@@ -534,18 +538,22 @@ class _ComposeScreenState extends State<ComposeScreen> {
   /// Remplace les variables de personnalisation ({{nom}}, {{email}},
   /// {{entreprise}}) par les informations du destinataire.
   String _personalizeItem(String text, QueueEmailItem item) {
-    return text
-        .replaceAll('{{nom}}', item.name)
-        .replaceAll('{{email}}', item.email)
-        .replaceAll('{{entreprise}}', item.company.isEmpty ? '' : item.company);
+    return applyCustomFields(
+        text
+            .replaceAll('{{nom}}', item.name)
+            .replaceAll('{{email}}', item.email)
+            .replaceAll('{{entreprise}}', item.company.isEmpty ? '' : item.company),
+        item.custom);
   }
 
   /// Utilisé pour l'aperçu avant envoi (un seul contact).
   String _personalize(String text, Contact contact) {
-    return text
-        .replaceAll('{{nom}}', contact.name)
-        .replaceAll('{{email}}', contact.email)
-        .replaceAll('{{entreprise}}', contact.company);
+    return applyCustomFields(
+        text
+            .replaceAll('{{nom}}', contact.name)
+            .replaceAll('{{email}}', contact.email)
+            .replaceAll('{{entreprise}}', contact.company),
+        contact.custom);
   }
 
   Future<void> _pickAttachments() async {
@@ -822,7 +830,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
         subject = _personalize(subject, first);
         body = _personalize(body, first);
         if (htmlText != null) {
-          final item = QueueEmailItem(contactId: first.id, name: first.name, email: first.email, company: first.company);
+          final item = QueueEmailItem(contactId: first.id, name: first.name, email: first.email, company: first.company, custom: first.custom);
           htmlText = _personalizeItemHtml(htmlText, item);
         }
       }

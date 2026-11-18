@@ -9,6 +9,7 @@ import 'history_storage.dart';
 import 'send_jobs_manager.dart';
 import 'signature_renderer.dart';
 import 'signature_storage.dart';
+import 'custom_fields.dart';
 
 class CampaignLaunchException implements Exception {
   final String message;
@@ -17,15 +18,20 @@ class CampaignLaunchException implements Exception {
   String toString() => message;
 }
 
-String _personalizeText(String text, QueueEmailItem item) => text
-    .replaceAll('{{nom}}', item.name)
-    .replaceAll('{{email}}', item.email)
-    .replaceAll('{{entreprise}}', item.company);
+String _personalizeText(String text, QueueEmailItem item) => applyCustomFields(
+    text
+        .replaceAll('{{nom}}', item.name)
+        .replaceAll('{{email}}', item.email)
+        .replaceAll('{{entreprise}}', item.company),
+    item.custom);
 
-String _personalizeHtml(String text, QueueEmailItem item) => text
-    .replaceAll('{{nom}}', escapeHtml(item.name))
-    .replaceAll('{{email}}', escapeHtml(item.email))
-    .replaceAll('{{entreprise}}', escapeHtml(item.company));
+String _personalizeHtml(String text, QueueEmailItem item) => applyCustomFields(
+    text
+        .replaceAll('{{nom}}', escapeHtml(item.name))
+        .replaceAll('{{email}}', escapeHtml(item.email))
+        .replaceAll('{{entreprise}}', escapeHtml(item.company)),
+    item.custom,
+    html: true);
 
 /// Lance une campagne à partir de son état sauvegardé (reprise après arrêt ou
 /// campagne programmée). Aucune fenêtre n'est ouverte : l'appelant décide.

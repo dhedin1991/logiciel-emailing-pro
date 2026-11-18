@@ -16,6 +16,7 @@ class QueueEmailItem {
   final String name;
   final String email;
   final String company;
+  final Map<String, String> custom;
   QueueItemStatus status;
   int attempts;
   String? lastError;
@@ -27,6 +28,7 @@ class QueueEmailItem {
     required this.name,
     required this.email,
     this.company = '',
+    this.custom = const {},
     this.status = QueueItemStatus.waiting,
     this.attempts = 0,
     this.lastError,

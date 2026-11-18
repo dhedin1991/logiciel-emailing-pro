@@ -18,6 +18,7 @@ import '../widgets/sort_menu_button.dart';
 import '../services/compose_prefill.dart';
 import '../widgets/screen_header.dart';
 import '../widgets/skeleton_loader.dart';
+import '../services/custom_fields.dart';
 
 class ContactsScreen extends StatefulWidget {
   final ValueChanged<int>? onNavigate;
@@ -433,10 +434,29 @@ class _ContactsScreenState extends State<ContactsScreen> {
     );
   }
 
+  /// Valeurs saisies pour les champs actuels, en gardant celles des champs supprimés depuis.
+  Map<String, String> _customValues(
+      List<String> names, Map<String, TextEditingController> controllers, Map<String, String> previous) {
+    final out = <String, String>{...previous};
+    for (final n in names) {
+      final v = controllers[n]?.text.trim() ?? '';
+      if (v.isEmpty) {
+        out.remove(n);
+      } else {
+        out[n] = v;
+      }
+    }
+    return out;
+  }
+
   Future<void> _showContactDialog({Contact? existing}) async {
     final nameController = TextEditingController(text: existing?.name ?? '');
     final emailController = TextEditingController(text: existing?.email ?? '');
     final companyController = TextEditingController(text: existing?.company ?? '');
+    final fieldNames = await CustomFields().load();
+    final customControllers = {
+      for (final f in fieldNames) f: TextEditingController(text: existing?.custom[f] ?? ''),
+    };
     final noteController = TextEditingController(text: existing?.note ?? '');
     final tagInputController = TextEditingController();
     final selectedTags = <String>{...(existing?.tags ?? [])};
@@ -460,6 +480,10 @@ class _ContactsScreenState extends State<ContactsScreen> {
                   const SizedBox(height: 8),
                   TextField(controller: companyController, decoration: const InputDecoration(labelText: 'Entreprise (facultatif)')),
                   const SizedBox(height: 8),
+                  for (final f in fieldNames) ...[
+                    TextField(controller: customControllers[f], decoration: InputDecoration(labelText: '$f (champ personnalisé)')),
+                    const SizedBox(height: 8),
+                  ],
                   DropdownButtonFormField<String>(
                     initialValue: status.isEmpty ? null : status,
                     decoration: const InputDecoration(labelText: 'Statut'),
@@ -560,6 +584,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
           tags: selectedTags.toList(),
           note: noteController.text.trim(),
           status: status,
+          custom: _customValues(fieldNames, customControllers, const {}),
         ));
       } else {
         await _storage.updateContact(existing.copyWith(
@@ -569,6 +594,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
           tags: selectedTags.toList(),
           note: noteController.text.trim(),
           status: status,
+          custom: _customValues(fieldNames, customControllers, existing.custom),
         ));
       }
       await _loadContacts();
@@ -576,6 +602,9 @@ class _ContactsScreenState extends State<ContactsScreen> {
     nameController.dispose();
     emailController.dispose();
     companyController.dispose();
+    for (final c in customControllers.values) {
+      c.dispose();
+    }
     noteController.dispose();
     tagInputController.dispose();
   }

@@ -32,6 +32,7 @@ import 'services/follow_up_reminder.dart';
 import 'services/reminder_storage.dart';
 import 'screens/attachments_screen.dart';
 import 'screens/reminders_screen.dart';
+import 'screens/custom_fields_screen.dart';
 import 'services/sync_service.dart';
 import 'services/trash_restorers.dart';
 
@@ -475,6 +476,7 @@ class _HomeShellState extends State<HomeShell> {
     _Section('Corbeille', Icons.delete_outline, Icons.delete, Color(0xFFEF5350), 'Éléments supprimés, restaurables'),
     _Section('Pièces jointes', Icons.attach_file, Icons.attach_file, Color(0xFFFF9800), 'Vos fichiers à joindre en un clic'),
     _Section('Rappels', Icons.event_note_outlined, Icons.event_note, Color(0xFF26C6A0), 'Notes et dates clés'),
+    _Section('Champs perso', Icons.tune, Icons.tune, Color(0xFF9C6BFF), 'Vos propres champs pour personnaliser les messages'),
   ];
 
   static const int _trashIndex = 8;
@@ -517,6 +519,8 @@ class _HomeShellState extends State<HomeShell> {
       screen = AttachmentsScreen(onNavigate: go);
     } else if (index == 10) {
       screen = const RemindersScreen();
+    } else if (index == 11) {
+      screen = const CustomFieldsScreen();
     } else {
       screen = _PlaceholderScreen(title: _sections[index].label);
     }

@@ -1,5 +1,6 @@
 import 'dart:io';
 import '../models/contact.dart';
+import 'custom_fields.dart';
 
 class PreSendIssue {
   final String message;
@@ -32,6 +33,7 @@ class PreSendChecks {
   }) async {
     final issues = <PreSendIssue>[];
     final text = '$subject\n$body';
+    final customNames = await CustomFields().load();
 
     // Pièces jointes : taille totale
     var total = 0;
@@ -65,12 +67,12 @@ class PreSendChecks {
     final unknown = <String>{};
     for (final m in doubleBraces.allMatches(text)) {
       final name = (m.group(1) ?? '').toLowerCase();
-      if (!knownVariables.contains(name)) unknown.add(m.group(0)!);
+      if (!knownVariables.contains(name) && !customNames.contains(name)) unknown.add(m.group(0)!);
     }
     if (unknown.isNotEmpty) {
       issues.add(PreSendIssue(
         'Variable(s) inconnue(s) : ${unknown.join(', ')}. Elles seraient envoyées telles quelles. '
-        'Variables possibles : {{nom}}, {{email}}, {{entreprise}}.',
+        'Variables possibles : {{nom}}, {{email}}, {{entreprise}}${customNames.map((n) => ', {{$n}}').join()}.',
         blocking: true,
       ));
     }
@@ -86,6 +88,11 @@ class PreSendChecks {
       if (uses('nom')) {
         final n = recipients.where((c) => c.name.trim().isEmpty).length;
         if (n > 0) issues.add(PreSendIssue('$n contact(s) n\'ont pas de nom : « {{nom}} » restera vide pour eux.'));
+      }
+      for (final field in customNames) {
+        if (!uses(field)) continue;
+        final n = recipients.where((c) => (c.custom[field] ?? '').trim().isEmpty).length;
+        if (n > 0) issues.add(PreSendIssue('$n contact(s) n\'ont pas de valeur pour « {{$field}} » : il restera vide pour eux.'));
       }
       if (uses('entreprise')) {
         final n = recipients.where((c) => c.company.trim().isEmpty).length;
