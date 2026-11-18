@@ -17,7 +17,16 @@ class ComposePrefill {
   /// (modèles, signatures, contacts) sans toucher au message en cours.
   final ValueNotifier<int> activated = ValueNotifier<int>(0);
 
-  bool get hasPending => pendingContacts != null || pendingDraft != null;
+  /// Fichiers de la bibliothèque à joindre au prochain message, consommés une seule fois.
+  List<String>? pendingAttachments;
+
+  List<String>? consumeAttachments() {
+    final value = pendingAttachments;
+    pendingAttachments = null;
+    return value;
+  }
+
+  bool get hasPending => pendingContacts != null || pendingDraft != null || pendingAttachments != null;
 
   /// Brouillon à rouvrir (depuis la page Brouillons), consommé une seule fois.
   EmailDraft? pendingDraft;

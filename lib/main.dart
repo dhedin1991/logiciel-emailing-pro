@@ -29,6 +29,9 @@ import 'widgets/global_search.dart';
 import 'widgets/toast.dart';
 import 'services/account_health.dart';
 import 'services/follow_up_reminder.dart';
+import 'services/reminder_storage.dart';
+import 'screens/attachments_screen.dart';
+import 'screens/reminders_screen.dart';
 import 'services/sync_service.dart';
 import 'services/trash_restorers.dart';
 
@@ -427,6 +430,16 @@ class _HomeShellState extends State<HomeShell> {
       Future.delayed(const Duration(seconds: 8), () async {
         final msg = await FollowUpReminder().check();
         if (msg != null && mounted) showToast(context, msg);
+        try {
+          final due = await ReminderStorage().dueNow();
+          if (due.isNotEmpty && mounted) {
+            showToast(context, due.length == 1
+                ? 'Rappel : ${due.first.title}'
+                : '${due.length} rappels à traiter (menu Rappels).');
+          }
+        } catch (_) {
+          // Les rappels sont facultatifs : pas de blocage au démarrage.
+        }
       });
     });
   }
@@ -460,6 +473,8 @@ class _HomeShellState extends State<HomeShell> {
     _Section('Paramètres', Icons.settings_outlined, Icons.settings, Color(0xFF78909C), 'Comptes, apparence, synchronisation'),
     _Section('Brouillons', Icons.drafts_outlined, Icons.drafts, Color(0xFFFFC107), 'Vos messages en cours d\'écriture'),
     _Section('Corbeille', Icons.delete_outline, Icons.delete, Color(0xFFEF5350), 'Éléments supprimés, restaurables'),
+    _Section('Pièces jointes', Icons.attach_file, Icons.attach_file, Color(0xFFFF9800), 'Vos fichiers à joindre en un clic'),
+    _Section('Rappels', Icons.event_note_outlined, Icons.event_note, Color(0xFF26C6A0), 'Notes et dates clés'),
   ];
 
   static const int _trashIndex = 8;
@@ -498,6 +513,10 @@ class _HomeShellState extends State<HomeShell> {
       screen = DraftsScreen(onNavigate: go);
     } else if (index == _trashIndex) {
       screen = const TrashScreen();
+    } else if (index == 9) {
+      screen = AttachmentsScreen(onNavigate: go);
+    } else if (index == 10) {
+      screen = const RemindersScreen();
     } else {
       screen = _PlaceholderScreen(title: _sections[index].label);
     }
@@ -789,7 +808,7 @@ class _SectionFrame extends StatelessWidget {
     final svc = ThemeService.instance;
     final base = buildAppTheme(Theme.of(context).brightness, svc.preset, svc.density);
     const v = 0; // pages uniformes : même bandeau pour toutes les sections
-    final radius = BorderRadius.circular(_radii[v]);
+    final radius = BorderRadius.circular(_radii[v % _radii.length]);
     final themed = base.copyWith(
       cardTheme: base.cardTheme.copyWith(
         shape: RoundedRectangleBorder(

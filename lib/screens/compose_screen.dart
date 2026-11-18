@@ -272,6 +272,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
     if (!mounted) return;
     final prefill = ComposePrefill.instance.consume();
     final draftToOpen = ComposePrefill.instance.consumeDraft();
+    final libraryFiles = ComposePrefill.instance.consumeAttachments();
     setState(() {
       _accounts = accounts;
       _selectedAccount = accounts.isNotEmpty ? accounts.first : null;
@@ -280,6 +281,11 @@ class _ComposeScreenState extends State<ComposeScreen> {
       _contacts = contacts;
       _contactLists = contactLists;
       _loading = false;
+      if (libraryFiles != null) {
+        for (final path in libraryFiles) {
+          if (!_attachmentPaths.contains(path)) _attachmentPaths.add(path);
+        }
+      }
       if (draftToOpen != null) {
         _draftId = draftToOpen.id;
         _subjectController.text = draftToOpen.subject;
