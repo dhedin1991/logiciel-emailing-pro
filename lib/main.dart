@@ -506,7 +506,7 @@ class _HomeShellState extends State<HomeShell> {
     } else if (index == 3) {
       screen = const ComposeScreen();
     } else if (index == 4) {
-      screen = const HistoryHomeScreen();
+      screen = HistoryHomeScreen(onNavigate: go);
     } else if (index == 5) {
       screen = const StatisticsScreen();
     } else if (index == 6) {

@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:uuid/uuid.dart';
+import '../models/email_draft.dart';
 import '../models/sent_email_log.dart';
+import '../services/compose_prefill.dart';
+import '../services/message_archive.dart';
 import '../services/history_storage.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/confirm_delete.dart';
@@ -11,7 +15,8 @@ import '../widgets/skeleton_loader.dart';
 
 class HistoryScreen extends StatefulWidget {
   final bool onlySuccess;
-  const HistoryScreen({super.key, required this.onlySuccess});
+  final void Function(int index)? onNavigate;
+  const HistoryScreen({super.key, required this.onlySuccess, this.onNavigate});
 
   @override
   State<HistoryScreen> createState() => _HistoryScreenState();
@@ -25,9 +30,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
   String _sortField = 'date';
   bool _sortAscending = false;
   String? _accountFilter;
+  String _query = '';
+  Map<String, ArchivedMessage> _archive = {};
 
   List<SentEmailLog> get _sortedEntries {
-    final list = _entries.where((e) => _accountFilter == null || e.accountEmail == _accountFilter).toList();
+    final q = _query.trim().toLowerCase();
+    bool matches(SentEmailLog e) {
+      if (q.isEmpty) return true;
+      if (e.to.toLowerCase().contains(q) || e.subject.toLowerCase().contains(q)) return true;
+      final m = e.messageId == null ? null : _archive[e.messageId];
+      return m != null && (m.body.toLowerCase().contains(q) || m.subject.toLowerCase().contains(q));
+    }
+
+    final list = _entries.where((e) => (_accountFilter == null || e.accountEmail == _accountFilter) && matches(e)).toList();
     int compare(SentEmailLog a, SentEmailLog b) {
       switch (_sortField) {
         case 'to':
@@ -66,8 +81,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Future<void> _load() async {
     final all = await _storage.loadAll();
     final filtered = all.where((e) => e.success == widget.onlySuccess).toList();
+    final archive = await MessageArchive().loadMap();
     if (!mounted) return;
     setState(() {
+      _archive = archive;
       _entries = filtered;
       _selectedIds.removeWhere((id) => !filtered.any((e) => e.id == id));
       _loading = false;
@@ -241,6 +258,25 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
+  /// Rouvre un message déjà envoyé dans Rédaction (comme brouillon neuf, sans toucher à l'original).
+  void _reuse(SentEmailLog entry) {
+    final archived = entry.messageId == null ? null : _archive[entry.messageId];
+    if (widget.onNavigate == null) return;
+    ComposePrefill.instance.pendingDraft = EmailDraft(
+      id: const Uuid().v4(),
+      subject: archived?.subject ?? entry.subject,
+      body: archived?.body ?? '',
+      savedAt: DateTime.now(),
+      deltaJson: archived?.deltaJson,
+    );
+    if (archived == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Le texte de cet envoi n\'a pas été conservé (envoi antérieur à cette version) : seul l\'objet est repris.'),
+      ));
+    }
+    widget.onNavigate!.call(3);
+  }
+
   Future<void> _contextMenu(Offset position, SentEmailLog entry) async {
     final box = Overlay.of(context).context.findRenderObject() as RenderBox;
     final choice = await showMenu<String>(
@@ -248,12 +284,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
       position: RelativeRect.fromRect(position & const Size(1, 1), Offset.zero & box.size),
       items: [
         const PopupMenuItem(value: 'to', child: Text('Copier l\'adresse du destinataire')),
+        const PopupMenuItem(value: 'reuse', child: Text('Réutiliser ce message')),
         const PopupMenuItem(value: 'subject', child: Text('Copier l\'objet')),
         if (entry.errorMessage != null && entry.errorMessage!.isNotEmpty)
           const PopupMenuItem(value: 'error', child: Text('Copier le message d\'erreur')),
       ],
     );
     if (!mounted || choice == null) return;
+    if (choice == 'reuse') {
+      _reuse(entry);
+      return;
+    }
     final text = choice == 'to' ? entry.to : (choice == 'subject' ? entry.subject : (entry.errorMessage ?? ''));
     await Clipboard.setData(ClipboardData(text: text));
     if (mounted) {
@@ -293,6 +334,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
               ),
               IconButton(icon: const Icon(Icons.refresh), tooltip: 'Actualiser', onPressed: _load),
             ],
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            decoration: const InputDecoration(
+              isDense: true,
+              prefixIcon: Icon(Icons.search),
+              hintText: 'Rechercher (destinataire, objet, texte du message)',
+              border: OutlineInputBorder(),
+            ),
+            onChanged: (v) => setState(() => _query = v),
           ),
           if (_accountOptions.length > 1) ...[
             const SizedBox(height: 10),
@@ -362,6 +413,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                               }
                             }),
                           ),
+                          onLongPress: () => _contextMenu(Offset(MediaQuery.of(context).size.width / 2, 220), entry),
                           title: Text(entry.subject.isEmpty ? '(sans objet)' : entry.subject),
                           subtitle: Text(
                               '${entry.to} — ${entry.sentAt.day}/${entry.sentAt.month}/${entry.sentAt.year} '

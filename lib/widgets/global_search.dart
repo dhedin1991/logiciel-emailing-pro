@@ -7,6 +7,7 @@ import '../services/compose_prefill.dart';
 import '../services/contact_storage.dart';
 import '../services/draft_storage.dart';
 import '../services/history_storage.dart';
+import '../services/message_archive.dart';
 import '../services/template_storage.dart';
 
 /// Numéros des sections de l'application (voir main.dart).
@@ -35,6 +36,7 @@ class _GlobalSearchDialogState extends State<_GlobalSearchDialog> {
   List<SentEmailLog> _history = [];
   bool _loading = true;
   String _q = '';
+  Map<String, ArchivedMessage> _archive = {};
 
   @override
   void initState() {
@@ -54,8 +56,10 @@ class _GlobalSearchDialogState extends State<_GlobalSearchDialog> {
       final templates = await TemplateStorage().loadTemplates();
       final drafts = await DraftStorage().loadDrafts();
       final history = await HistoryStorage().loadAll();
+      final archive = await MessageArchive().loadMap();
       if (!mounted) return;
       setState(() {
+        _archive = archive;
         _contacts = contacts;
         _templates = templates;
         _drafts = drafts;
@@ -98,7 +102,7 @@ class _GlobalSearchDialogState extends State<_GlobalSearchDialog> {
     final contacts = _contacts.where((c) => _match([c.name, c.email, c.company, c.phone, ...c.tags])).take(6).toList();
     final templates = _templates.where((t) => _match([t.name, t.subject, t.folder])).take(6).toList();
     final drafts = _drafts.where((d) => _match([d.subject, d.body])).take(6).toList();
-    final history = _history.where((h) => _match([h.to, h.subject])).take(6).toList();
+    final history = _history.where((h) => _match([h.to, h.subject, if (h.messageId != null && _archive[h.messageId] != null) _archive[h.messageId]!.body])).take(6).toList();
     final none = _q.isNotEmpty && contacts.isEmpty && templates.isEmpty && drafts.isEmpty && history.isEmpty;
 
     return Dialog(

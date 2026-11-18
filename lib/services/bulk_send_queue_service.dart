@@ -31,6 +31,9 @@ class BulkSendQueueService extends ChangeNotifier {
   bool isPaused = false;
   bool isCancelled = false;
   String? abortReason;
+
+  /// Identifiant du message d'origine dans l'archive (lié à chaque ligne d'historique).
+  String? archiveMessageId;
   DateTime? _startedAt;
 
   int minDelayMs = 1500;
@@ -137,7 +140,9 @@ class BulkSendQueueService extends ChangeNotifier {
     String? htmlBodyTemplate,
     String Function(String template, QueueEmailItem item)? personalizeHtml,
     Future<void> Function(List<QueueEmailItem> items)? onProgress,
+    String? messageId,
   }) async {
+    if (messageId != null) archiveMessageId = messageId;
     _lastHtmlBodyTemplate = htmlBodyTemplate;
     _lastPersonalizeHtml = personalizeHtml;
     _lastAccount = account;
@@ -253,6 +258,7 @@ class BulkSendQueueService extends ChangeNotifier {
             extraHeaders: {
               'List-Unsubscribe': '<mailto:${account.email}?subject=Desinscription>',
             },
+            messageId: archiveMessageId,
           ).timeout(const Duration(minutes: 3));
 
           item.status = QueueItemStatus.verifying;

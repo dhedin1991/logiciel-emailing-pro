@@ -26,6 +26,7 @@ class EmailDispatchService {
     List<MimeAttachment>? preloadedAttachments,
     PersistentConnection? smtpConnection,
     Map<String, String> extraHeaders = const {},
+    String? messageId,
   }) {
     if (account.provider == 'gmail') {
       return _gmailService.sendEmail(
@@ -39,6 +40,7 @@ class EmailDispatchService {
         attachmentPaths: attachmentPaths,
         preloadedAttachments: preloadedAttachments,
         extraHeaders: extraHeaders,
+        messageId: messageId,
       );
     }
     return _smtpService.sendEmail(
@@ -53,6 +55,7 @@ class EmailDispatchService {
       preloadedAttachments: preloadedAttachments,
       connection: smtpConnection,
       extraHeaders: extraHeaders,
+      messageId: messageId,
     );
   }
 }

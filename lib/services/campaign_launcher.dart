@@ -6,6 +6,7 @@ import 'bulk_send_queue_service.dart';
 import 'campaign_recovery_service.dart';
 import 'contact_storage.dart';
 import 'history_storage.dart';
+import 'message_archive.dart';
 import 'send_jobs_manager.dart';
 import 'signature_renderer.dart';
 import 'signature_storage.dart';
@@ -68,6 +69,12 @@ Future<BulkSendQueueService> launchCampaign(CampaignState state, {bool skipAlrea
   final signatures = await SignatureStorage().loadSignatures();
   final signature = signatures.where((s) => s.id == state.signatureId).firstOrNull;
 
+  final messageId = await MessageArchive().add(
+    subject: state.subjectTemplate,
+    body: state.bodyTemplate,
+    accountEmail: account.email,
+    recipientCount: recipients.length,
+  );
   final queue = BulkSendQueueService();
   queue.configure(
     contacts: recipients,
@@ -97,6 +104,7 @@ Future<BulkSendQueueService> launchCampaign(CampaignState state, {bool skipAlrea
         htmlBodyTemplate: state.htmlBodyTemplate,
         personalizeHtml: _personalizeHtml,
         onProgress: CampaignRecoveryService.updateProgress,
+        messageId: messageId,
       )
       .whenComplete(CampaignRecoveryService.clear));
 

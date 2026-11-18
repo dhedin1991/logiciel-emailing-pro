@@ -52,6 +52,7 @@ class SmtpSendService {
     List<MimeAttachment>? preloadedAttachments,
     PersistentConnection? connection,
     Map<String, String> extraHeaders = const {},
+    String? messageId,
   }) async {
     try {
       final toList = MimeUtils.parseAddresses(to, field: 'Destinataire');
@@ -87,6 +88,7 @@ class SmtpSendService {
         sentAt: DateTime.now(),
         success: false,
         errorMessage: e.toString(),
+        messageId: messageId,
       ));
       rethrow;
     }
@@ -98,6 +100,7 @@ class SmtpSendService {
       subject: subject,
       sentAt: DateTime.now(),
       success: true,
+      messageId: messageId,
     ));
   }
 }

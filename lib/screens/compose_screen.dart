@@ -39,6 +39,7 @@ import '../services/draft_storage.dart';
 import '../models/email_draft.dart';
 import '../services/snippet_storage.dart';
 import '../services/custom_fields.dart';
+import '../services/message_archive.dart';
 import '../models/snippet.dart';
 import '../services/compose_prefill.dart';
 import '../services/log_service.dart';
@@ -916,6 +917,13 @@ class _ComposeScreenState extends State<ComposeScreen> {
     try {
       final recipientForLog = _toController.text.trim();
       final composed = composeBody(_bodyController.text, _selectedSignature, bodyHtml: _richHtml());
+      final archiveId = await MessageArchive().add(
+        subject: _subjectController.text.trim(),
+        body: _bodyController.text,
+        deltaJson: _currentDeltaJson(),
+        accountEmail: _selectedAccount!.email,
+        recipientCount: 1,
+      );
       await _sendService.sendEmail(
         account: _selectedAccount!,
         to: _toController.text.trim(),
@@ -924,6 +932,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
         body: composed.text,
         htmlBody: composed.html,
         attachmentPaths: List.of(_attachmentPaths),
+        messageId: archiveId,
       );
       if (!mounted) return;
       setState(() {
@@ -1108,6 +1117,13 @@ class _ComposeScreenState extends State<ComposeScreen> {
       ));
     }
 
+    final archiveId = await MessageArchive().add(
+      subject: _subjectController.text,
+      body: _bodyController.text,
+      deltaJson: _currentDeltaJson(),
+      accountEmail: _selectedAccount!.email,
+      recipientCount: recipients.length,
+    );
     final queue = BulkSendQueueService();
     queue.configure(contacts: recipients, minDelayMs: minDelay, maxDelayMs: maxDelay, maxRetries: retries, maxPerHour: hourlyCap);
 
@@ -1156,6 +1172,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
       htmlBodyTemplate: htmlTemplate,
       personalizeHtml: (template, item) => _personalizeItemHtml(template, item),
       onProgress: CampaignRecoveryService.updateProgress,
+      messageId: archiveId,
     ).whenComplete(CampaignRecoveryService.clear));
 
     if (!mounted) return;

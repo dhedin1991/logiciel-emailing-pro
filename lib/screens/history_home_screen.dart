@@ -3,7 +3,8 @@ import 'history_screen.dart';
 import 'imports_history_screen.dart';
 
 class HistoryHomeScreen extends StatelessWidget {
-  const HistoryHomeScreen({super.key});
+  final void Function(int index)? onNavigate;
+  const HistoryHomeScreen({super.key, this.onNavigate});
 
   @override
   Widget build(BuildContext context) {
@@ -18,12 +19,12 @@ class HistoryHomeScreen extends StatelessWidget {
               Tab(text: 'Imports'),
             ],
           ),
-          const Expanded(
+          Expanded(
             child: TabBarView(
               children: [
-                HistoryScreen(onlySuccess: true),
-                HistoryScreen(onlySuccess: false),
-                ImportsHistoryScreen(),
+                HistoryScreen(onlySuccess: true, onNavigate: onNavigate),
+                HistoryScreen(onlySuccess: false, onNavigate: onNavigate),
+                const ImportsHistoryScreen(),
               ],
             ),
           ),
