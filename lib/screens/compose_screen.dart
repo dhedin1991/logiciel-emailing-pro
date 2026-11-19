@@ -730,7 +730,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
           ],
         ),
       );
-      if (proceed != true) return;
+      if (proceed != true || !mounted) return;
     }
     if (_bodyController.text.trim().isEmpty) {
       setState(() {

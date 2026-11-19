@@ -1,3 +1,4 @@
+import '../widgets/load_guard.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../models/signature.dart';
@@ -16,7 +17,7 @@ class SignaturesScreen extends StatefulWidget {
   State<SignaturesScreen> createState() => _SignaturesScreenState();
 }
 
-class _SignaturesScreenState extends State<SignaturesScreen> {
+class _SignaturesScreenState extends State<SignaturesScreen> with LoadGuard<SignaturesScreen> {
   final _storage = SignatureStorage();
   final _uuid = const Uuid();
   List<Signature> _signatures = [];
@@ -50,7 +51,9 @@ class _SignaturesScreenState extends State<SignaturesScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load() => guardedLoad(_doLoad, stillLoading: () => _loading);
+
+  Future<void> _doLoad() async {
     final signatures = await _storage.loadSignatures();
     if (!mounted) return;
     setState(() {
@@ -350,6 +353,7 @@ class _SignaturesScreenState extends State<SignaturesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loading && loadError != null) return loadErrorView(_load);
     if (_loading) return const SkeletonListLoader();
 
     return Padding(

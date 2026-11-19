@@ -8,9 +8,13 @@ class CleaningListsStorage {
   final _storage = const FlutterSecureStorage();
 
   Future<List<String>> loadGenericPrefixes() async {
-    final raw = await _storage.read(key: _genericKey);
-    if (raw == null) return List.of(defaultGenericPrefixes);
-    return (jsonDecode(raw) as List<dynamic>).cast<String>();
+    try {
+      final raw = await _storage.read(key: _genericKey).timeout(const Duration(seconds: 10));
+      if (raw == null) return List.of(defaultGenericPrefixes);
+      return (jsonDecode(raw) as List<dynamic>).cast<String>();
+    } catch (_) {
+      return List.of(defaultGenericPrefixes);
+    }
   }
 
   Future<void> saveGenericPrefixes(List<String> list) async {
@@ -18,9 +22,13 @@ class CleaningListsStorage {
   }
 
   Future<List<String>> loadDisposableDomains() async {
-    final raw = await _storage.read(key: _disposableKey);
-    if (raw == null) return List.of(defaultDisposableDomains);
-    return (jsonDecode(raw) as List<dynamic>).cast<String>();
+    try {
+      final raw = await _storage.read(key: _disposableKey).timeout(const Duration(seconds: 10));
+      if (raw == null) return List.of(defaultDisposableDomains);
+      return (jsonDecode(raw) as List<dynamic>).cast<String>();
+    } catch (_) {
+      return List.of(defaultDisposableDomains);
+    }
   }
 
   Future<void> saveDisposableDomains(List<String> list) async {

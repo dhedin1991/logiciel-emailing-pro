@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../models/contact.dart';
+import 'secure_json.dart';
 import 'trash_service.dart';
 
 class ContactStorage {
@@ -14,10 +15,7 @@ class ContactStorage {
   Future<List<Contact>> loadContacts() async {
     final cached = _cache;
     if (cached != null) return List.of(cached);
-    final raw = await _storage.read(key: _key);
-    if (raw == null || raw.isEmpty) return _remember([]);
-    final List<dynamic> list = jsonDecode(raw) as List<dynamic>;
-    return _remember(list.map((e) => Contact.fromJson(e as Map<String, dynamic>)).toList());
+    return _remember(await readSecureModels<Contact>(_storage, _key, Contact.fromJson));
   }
 
   List<Contact> _remember(List<Contact> list) {

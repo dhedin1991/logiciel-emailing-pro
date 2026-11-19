@@ -1,3 +1,4 @@
+import '../widgets/load_guard.dart';
 import 'package:flutter/material.dart';
 import '../models/scheduled_email.dart';
 import '../services/scheduled_email_storage.dart';
@@ -14,7 +15,7 @@ class ScheduledCalendarScreen extends StatefulWidget {
   State<ScheduledCalendarScreen> createState() => _ScheduledCalendarScreenState();
 }
 
-class _ScheduledCalendarScreenState extends State<ScheduledCalendarScreen> {
+class _ScheduledCalendarScreenState extends State<ScheduledCalendarScreen> with LoadGuard<ScheduledCalendarScreen> {
   final _storage = ScheduledEmailStorage();
   bool _loading = true;
   List<ScheduledEmail> _all = [];
@@ -27,7 +28,9 @@ class _ScheduledCalendarScreenState extends State<ScheduledCalendarScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load() => guardedLoad(_doLoad, stillLoading: () => _loading);
+
+  Future<void> _doLoad() async {
     final all = await _storage.loadAll();
     if (!mounted) return;
     setState(() {
@@ -58,6 +61,7 @@ class _ScheduledCalendarScreenState extends State<ScheduledCalendarScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loading && loadError != null) return Scaffold(appBar: AppBar(), body: loadErrorView(_load));
     if (_loading) return const Scaffold(body: SkeletonListLoader());
 
     final firstOfMonth = DateTime(_visibleMonth.year, _visibleMonth.month, 1);

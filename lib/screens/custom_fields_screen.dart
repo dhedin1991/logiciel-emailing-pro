@@ -1,3 +1,4 @@
+import '../widgets/load_guard.dart';
 import 'package:flutter/material.dart';
 import '../services/custom_fields.dart';
 import '../widgets/empty_state.dart';
@@ -13,7 +14,7 @@ class CustomFieldsScreen extends StatefulWidget {
   State<CustomFieldsScreen> createState() => _CustomFieldsScreenState();
 }
 
-class _CustomFieldsScreenState extends State<CustomFieldsScreen> {
+class _CustomFieldsScreenState extends State<CustomFieldsScreen> with LoadGuard<CustomFieldsScreen> {
   final _service = CustomFields();
   List<String> _names = [];
   bool _loading = true;
@@ -24,7 +25,9 @@ class _CustomFieldsScreenState extends State<CustomFieldsScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load() => guardedLoad(_doLoad, stillLoading: () => _loading);
+
+  Future<void> _doLoad() async {
     final names = await _service.load();
     if (!mounted) return;
     setState(() {
@@ -101,7 +104,9 @@ class _CustomFieldsScreenState extends State<CustomFieldsScreen> {
           ),
           const SizedBox(height: 12),
           Expanded(
-            child: _loading
+            child: _loading && loadError != null
+                ? loadErrorView(_load)
+                : _loading
                 ? const Center(child: CircularProgressIndicator())
                 : _names.isEmpty
                     ? const EmptyState(

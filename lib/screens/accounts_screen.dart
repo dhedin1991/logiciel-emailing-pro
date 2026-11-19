@@ -1,3 +1,4 @@
+import '../widgets/load_guard.dart';
 import 'package:flutter/material.dart';
 import '../models/email_account.dart';
 import '../models/signature.dart';
@@ -19,7 +20,7 @@ class AccountsScreen extends StatefulWidget {
   State<AccountsScreen> createState() => _AccountsScreenState();
 }
 
-class _AccountsScreenState extends State<AccountsScreen> {
+class _AccountsScreenState extends State<AccountsScreen> with LoadGuard<AccountsScreen> {
   final _storage = AccountStorage();
   final _gmailAuth = GmailAuthService();
   final _signatureStorage = SignatureStorage();
@@ -36,7 +37,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
     _loadAccounts();
   }
 
-  Future<void> _loadAccounts() async {
+  Future<void> _loadAccounts() => guardedLoad(_loadAccountsBody, stillLoading: () => _loading);
+
+  Future<void> _loadAccountsBody() async {
     final accounts = await _storage.loadAccounts();
     final signatures = await _signatureStorage.loadSignatures();
     if (!mounted) return;
@@ -248,6 +251,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loading && loadError != null) return loadErrorView(_loadAccounts);
     if (_loading) {
       return const SkeletonListLoader();
     }

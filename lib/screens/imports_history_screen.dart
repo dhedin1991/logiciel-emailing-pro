@@ -1,3 +1,4 @@
+import '../widgets/load_guard.dart';
 import 'package:flutter/material.dart';
 import '../services/import_history_storage.dart';
 import '../widgets/empty_state.dart';
@@ -12,7 +13,7 @@ class ImportsHistoryScreen extends StatefulWidget {
   State<ImportsHistoryScreen> createState() => _ImportsHistoryScreenState();
 }
 
-class _ImportsHistoryScreenState extends State<ImportsHistoryScreen> {
+class _ImportsHistoryScreenState extends State<ImportsHistoryScreen> with LoadGuard<ImportsHistoryScreen> {
   final _storage = ImportHistoryStorage();
   bool _loading = true;
   List<ImportLogEntry> _entries = [];
@@ -24,7 +25,9 @@ class _ImportsHistoryScreenState extends State<ImportsHistoryScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load() => guardedLoad(_doLoad, stillLoading: () => _loading);
+
+  Future<void> _doLoad() async {
     final entries = await _storage.loadAll();
     if (!mounted) return;
     setState(() {
@@ -82,6 +85,7 @@ class _ImportsHistoryScreenState extends State<ImportsHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loading && loadError != null) return loadErrorView(_load);
     if (_loading) return const SkeletonListLoader();
     final allSelected = _entries.isNotEmpty && _selectedIds.length == _entries.length;
 

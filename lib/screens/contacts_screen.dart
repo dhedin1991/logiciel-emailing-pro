@@ -1,3 +1,4 @@
+import '../widgets/load_guard.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -28,7 +29,7 @@ class ContactsScreen extends StatefulWidget {
   State<ContactsScreen> createState() => _ContactsScreenState();
 }
 
-class _ContactsScreenState extends State<ContactsScreen> {
+class _ContactsScreenState extends State<ContactsScreen> with LoadGuard<ContactsScreen> {
   final _storage = ContactStorage();
   final _importService = ContactImportService();
   final _uuid = const Uuid();
@@ -117,7 +118,9 @@ class _ContactsScreenState extends State<ContactsScreen> {
     super.dispose();
   }
 
-  Future<void> _loadContacts() async {
+  Future<void> _loadContacts() => guardedLoad(_loadContactsBody, stillLoading: () => _loading);
+
+  Future<void> _loadContactsBody() async {
     final contacts = await _storage.loadContacts();
     if (!mounted) return;
     setState(() {
@@ -968,6 +971,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loading && loadError != null) return loadErrorView(_loadContacts);
     if (_loading) {
       return const SkeletonListLoader();
     }

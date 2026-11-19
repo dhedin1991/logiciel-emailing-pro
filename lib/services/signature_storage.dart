@@ -1,3 +1,4 @@
+import 'secure_json.dart';
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../models/signature.dart';
@@ -8,10 +9,7 @@ class SignatureStorage {
   final _storage = const FlutterSecureStorage();
 
   Future<List<Signature>> loadSignatures() async {
-    final raw = await _storage.read(key: _key);
-    if (raw == null || raw.isEmpty) return [];
-    final List<dynamic> list = jsonDecode(raw) as List<dynamic>;
-    return list.map((e) => Signature.fromJson(e as Map<String, dynamic>)).toList();
+    return readSecureModels<Signature>(_storage, _key, Signature.fromJson);
   }
 
   Future<void> saveSignatures(List<Signature> signatures) async {

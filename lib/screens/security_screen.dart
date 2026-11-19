@@ -147,6 +147,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
                   onChanged: (v) async {
                     if (v && !await _biometric.authenticate()) return; // il faut réussir une première fois
                     await _biometric.setEnabled(v);
+                    if (!mounted) return;
                     setState(() => _biometricEnabled = v);
                   },
                 ),

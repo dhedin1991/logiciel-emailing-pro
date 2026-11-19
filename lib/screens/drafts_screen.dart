@@ -1,3 +1,4 @@
+import '../widgets/load_guard.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../models/email_draft.dart';
@@ -15,7 +16,7 @@ class DraftsScreen extends StatefulWidget {
   State<DraftsScreen> createState() => _DraftsScreenState();
 }
 
-class _DraftsScreenState extends State<DraftsScreen> {
+class _DraftsScreenState extends State<DraftsScreen> with LoadGuard<DraftsScreen> {
   final _storage = DraftStorage();
   List<EmailDraft> _drafts = [];
   bool _loading = true;
@@ -26,7 +27,9 @@ class _DraftsScreenState extends State<DraftsScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load() => guardedLoad(_doLoad, stillLoading: () => _loading);
+
+  Future<void> _doLoad() async {
     final drafts = await _storage.loadDrafts();
     if (!mounted) return;
     setState(() {
@@ -72,6 +75,7 @@ class _DraftsScreenState extends State<DraftsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loading && loadError != null) return loadErrorView(_load);
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_drafts.isEmpty) {
       return const Center(

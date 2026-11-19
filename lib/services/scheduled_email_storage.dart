@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../models/scheduled_email.dart';
+import 'secure_json.dart';
 import 'trash_service.dart';
 
 class ScheduledEmailStorage {
@@ -23,10 +24,7 @@ class ScheduledEmailStorage {
   }
 
   Future<List<ScheduledEmail>> loadAll() async {
-    final raw = await _storage.read(key: _key);
-    if (raw == null || raw.isEmpty) return [];
-    final List<dynamic> list = jsonDecode(raw) as List<dynamic>;
-    return list.map((e) => ScheduledEmail.fromJson(e as Map<String, dynamic>)).toList();
+    return readSecureModels<ScheduledEmail>(_storage, _key, ScheduledEmail.fromJson);
   }
 
   Future<void> saveAll(List<ScheduledEmail> items) async {

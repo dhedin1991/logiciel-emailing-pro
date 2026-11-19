@@ -1,3 +1,4 @@
+import '../widgets/load_guard.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../services/reminder_storage.dart';
@@ -13,7 +14,7 @@ class RemindersScreen extends StatefulWidget {
   State<RemindersScreen> createState() => _RemindersScreenState();
 }
 
-class _RemindersScreenState extends State<RemindersScreen> {
+class _RemindersScreenState extends State<RemindersScreen> with LoadGuard<RemindersScreen> {
   final _storage = ReminderStorage();
   List<Reminder> _items = [];
   bool _loading = true;
@@ -25,7 +26,9 @@ class _RemindersScreenState extends State<RemindersScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load() => guardedLoad(_doLoad, stillLoading: () => _loading);
+
+  Future<void> _doLoad() async {
     final items = await _storage.loadAll();
     if (!mounted) return;
     setState(() {
@@ -170,7 +173,9 @@ class _RemindersScreenState extends State<RemindersScreen> {
           ),
           const SizedBox(height: 12),
           Expanded(
-            child: _loading
+            child: _loading && loadError != null
+                ? loadErrorView(_load)
+                : _loading
                 ? const Center(child: CircularProgressIndicator())
                 : visible.isEmpty
                     ? const EmptyState(

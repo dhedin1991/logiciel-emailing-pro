@@ -571,6 +571,7 @@ class _SyncScreenState extends State<SyncScreen> {
                   onChanged: (value) async {
                     if (value == null) return;
                     await _syncService.setReminderFrequencyDays(value);
+                    if (!mounted) return;
                     setState(() => _reminderDays = value);
                   },
                 ),
@@ -629,6 +630,7 @@ class _SyncScreenState extends State<SyncScreen> {
                       value: _autoSync,
                       onChanged: (v) async {
                         await _syncService.setAutoSync(v);
+                        if (!mounted) return;
                         setState(() => _autoSync = v);
                       },
                     ),

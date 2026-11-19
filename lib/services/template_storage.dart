@@ -1,3 +1,4 @@
+import 'secure_json.dart';
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../models/message_template.dart';
@@ -8,10 +9,7 @@ class TemplateStorage {
   final _storage = const FlutterSecureStorage();
 
   Future<List<MessageTemplate>> loadTemplates() async {
-    final raw = await _storage.read(key: _key);
-    if (raw == null || raw.isEmpty) return [];
-    final List<dynamic> list = jsonDecode(raw) as List<dynamic>;
-    return list.map((e) => MessageTemplate.fromJson(e as Map<String, dynamic>)).toList();
+    return readSecureModels<MessageTemplate>(_storage, _key, MessageTemplate.fromJson);
   }
 
   Future<void> saveTemplates(List<MessageTemplate> templates) async {

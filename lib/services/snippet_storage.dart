@@ -1,3 +1,4 @@
+import 'secure_json.dart';
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../models/snippet.dart';
@@ -8,10 +9,7 @@ class SnippetStorage {
   final _storage = const FlutterSecureStorage();
 
   Future<List<Snippet>> loadSnippets() async {
-    final raw = await _storage.read(key: _key);
-    if (raw == null || raw.isEmpty) return [];
-    final List<dynamic> list = jsonDecode(raw) as List<dynamic>;
-    return list.map((e) => Snippet.fromJson(e as Map<String, dynamic>)).toList();
+    return readSecureModels<Snippet>(_storage, _key, Snippet.fromJson);
   }
 
   Future<void> saveSnippets(List<Snippet> snippets) async {
