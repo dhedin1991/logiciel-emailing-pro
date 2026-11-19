@@ -7,16 +7,28 @@ class ContactStorage {
   static const _key = 'contacts';
   final _storage = const FlutterSecureStorage();
 
+  /// Liste en mémoire : le coffre sécurisé (chiffrement) et le décodage de toute la liste ne sont faits
+  /// qu'une fois, puis à chaque enregistrement seulement. Chaque appel reçoit sa propre copie.
+  static List<Contact>? _cache;
+
   Future<List<Contact>> loadContacts() async {
+    final cached = _cache;
+    if (cached != null) return List.of(cached);
     final raw = await _storage.read(key: _key);
-    if (raw == null || raw.isEmpty) return [];
+    if (raw == null || raw.isEmpty) return _remember([]);
     final List<dynamic> list = jsonDecode(raw) as List<dynamic>;
-    return list.map((e) => Contact.fromJson(e as Map<String, dynamic>)).toList();
+    return _remember(list.map((e) => Contact.fromJson(e as Map<String, dynamic>)).toList());
+  }
+
+  List<Contact> _remember(List<Contact> list) {
+    _cache = List.of(list);
+    return list;
   }
 
   Future<void> saveContacts(List<Contact> contacts) async {
     final raw = jsonEncode(contacts.map((c) => c.toJson()).toList());
     await _storage.write(key: _key, value: raw);
+    _cache = List.of(contacts);
   }
 
   Future<void> addContact(Contact contact) async {

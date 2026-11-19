@@ -121,7 +121,7 @@ class DuplicateGuard {
     final subj = normalizeSubject(subject);
 
     // Historique : si on ne peut pas le lire, on refuse plutôt que de risquer un doublon.
-    final history = await (loadHistory ?? HistoryStorage().loadAll)();
+    final history = await (loadHistory ?? HistoryStorage().loadToday)();
 
     // Section sans « await » : vérification + réservation indivisibles.
     final dup = findDuplicateAddresses(

@@ -1,3 +1,5 @@
+import 'dart:async';
+import '../widgets/load_error_view.dart';
 import 'package:flutter/material.dart';
 import '../services/ab_test_storage.dart';
 import '../services/account_storage.dart';
@@ -28,10 +30,38 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   @override
   void initState() {
     super.initState();
+    HistoryStorage.changes.addListener(_onHistoryChanged);
     _load();
   }
 
+  String? _error;
+  Timer? _debounce;
+
+  /// Chargement protégé : une erreur ou un délai dépassé affiche un message avec « Réessayer » (jamais un écran vide).
   Future<void> _load() async {
+    if (_error != null && mounted) setState(() => _error = null);
+    try {
+      await _doLoad().timeout(const Duration(seconds: 30));
+    } catch (e) {
+      if (mounted && _loading) setState(() => _error = e is TimeoutException ? 'Le chargement a pris trop de temps.' : '$e');
+    }
+  }
+
+  void _onHistoryChanged() {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 800), () {
+      if (mounted) _load();
+    });
+  }
+
+  @override
+  void dispose() {
+    HistoryStorage.changes.removeListener(_onHistoryChanged);
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _doLoad() async {
     final entries = await HistoryStorage().loadAll();
     final now = DateTime.now();
     final last7Days = List.generate(7, (i) => DateTime(now.year, now.month, now.day).subtract(Duration(days: 6 - i)));
@@ -95,6 +125,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loading && _error != null) return LoadErrorView(message: _error!, onRetry: _load);
     if (_loading) return const SkeletonListLoader();
 
     final maxDay = _byDay.map((e) => e.value).fold(0, (a, b) => a > b ? a : b);

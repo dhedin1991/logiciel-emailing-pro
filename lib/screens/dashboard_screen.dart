@@ -1,6 +1,9 @@
+import 'dart:async';
+import '../widgets/load_error_view.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../models/email_account.dart';
+import '../models/scheduled_email.dart';
 import '../models/sent_email_log.dart';
 import '../services/account_health.dart';
 import '../services/account_storage.dart';
@@ -43,13 +46,47 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
+    HistoryStorage.changes.addListener(_onHistoryChanged);
     _load();
   }
 
+  String? _error;
+  Timer? _debounce;
+
+  /// Chargement protégé : une erreur ou un délai dépassé affiche un message avec « Réessayer » (jamais un écran vide).
   Future<void> _load() async {
-    final accounts = await AccountStorage().loadAccounts();
+    if (_error != null && mounted) setState(() => _error = null);
+    try {
+      await _doLoad().timeout(const Duration(seconds: 30));
+    } catch (e) {
+      if (mounted && _loading) setState(() => _error = e is TimeoutException ? 'Le chargement a pris trop de temps.' : '$e');
+    }
+  }
+
+  void _onHistoryChanged() {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 800), () {
+      if (mounted) _load();
+    });
+  }
+
+  @override
+  void dispose() {
+    HistoryStorage.changes.removeListener(_onHistoryChanged);
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _doLoad() async {
     final history = await HistoryStorage().loadAll();
-    final scheduled = await ScheduledEmailStorage().loadAll();
+    List<EmailAccount> accounts = [];
+    try {
+      accounts = await AccountStorage().loadAccounts();
+    } catch (_) {}
+    var scheduled = <ScheduledEmail>[];
+    try {
+      scheduled = await ScheduledEmailStorage().loadAll();
+    } catch (_) {}
     final todos = <_Todo>[];
     try {
       final expired = AccountHealth.expired.value;
@@ -129,6 +166,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loading && _error != null) return LoadErrorView(message: _error!, onRetry: _load);
     if (_loading) return const SkeletonListLoader();
     final cs = Theme.of(context).colorScheme;
 

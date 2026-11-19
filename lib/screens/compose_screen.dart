@@ -586,7 +586,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
   Future<Set<String>> _todaysDuplicateContactIds(List<Contact> recipients) async {
     final ids = <String>{};
     try {
-      final history = await HistoryStorage().loadAll();
+      final history = await HistoryStorage().loadToday();
       final now = DateTime.now();
       final html = _richHtml();
       for (final c in recipients) {
@@ -780,7 +780,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
       final addrs = {...extractAddresses(_toController.text), ...extractAddresses(_ccController.text)};
       final composedNow = composeBody(_bodyController.text, _selectedSignature, bodyHtml: _richHtml());
       final dup = findDuplicateAddresses(
-        history: await HistoryStorage().loadAll(),
+        history: await HistoryStorage().loadToday(),
         addresses: addrs,
         subject: _subjectController.text,
         bodyHash: bodyFingerprint(composedNow.text),

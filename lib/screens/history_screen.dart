@@ -1,3 +1,5 @@
+import 'dart:async';
+import '../widgets/load_error_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
@@ -75,13 +77,44 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   void initState() {
     super.initState();
+    HistoryStorage.changes.addListener(_onHistoryChanged);
     _load();
   }
 
+  String? _error;
+  Timer? _debounce;
+
+  /// Chargement protégé : une erreur ou un délai dépassé affiche un message avec « Réessayer » (jamais un écran vide).
   Future<void> _load() async {
+    if (_error != null && mounted) setState(() => _error = null);
+    try {
+      await _doLoad().timeout(const Duration(seconds: 30));
+    } catch (e) {
+      if (mounted && _loading) setState(() => _error = e is TimeoutException ? 'Le chargement a pris trop de temps.' : '$e');
+    }
+  }
+
+  void _onHistoryChanged() {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 800), () {
+      if (mounted) _load();
+    });
+  }
+
+  @override
+  void dispose() {
+    HistoryStorage.changes.removeListener(_onHistoryChanged);
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _doLoad() async {
     final all = await _storage.loadAll();
     final filtered = all.where((e) => e.success == widget.onlySuccess).toList();
-    final archive = await MessageArchive().loadMap();
+    Map<String, ArchivedMessage> archive = {};
+    try {
+      archive = await MessageArchive().loadMap();
+    } catch (_) {}
     if (!mounted) return;
     setState(() {
       _archive = archive;
@@ -304,6 +337,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_loading && _error != null) return LoadErrorView(message: _error!, onRetry: _load);
     if (_loading) return const SkeletonListLoader();
 
     final allSelected = _entries.isNotEmpty && _selectedIds.length == _entries.length;
