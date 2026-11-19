@@ -41,7 +41,11 @@ class SendSettings extends ChangeNotifier {
   String optOutText = 'Si vous ne souhaitez plus recevoir mes messages, répondez simplement « STOP » à cet e-mail.';
 
   /// Le texte du message part toujours en gras (la signature reste telle quelle).
-  bool boldBody = true;
+  bool _boldBody = true;
+
+  /// Sur Android le message part toujours en gras (pas de choix) ; sur Windows le réglage est libre.
+  bool get boldBody => Platform.isAndroid ? true : _boldBody;
+  set boldBody(bool v) => _boldBody = v;
 
   /// Espacement des lignes du message : 0 = serré, 1 = normal, 2 = aéré.
   int lineSpacing = 0;

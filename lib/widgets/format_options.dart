@@ -42,25 +42,26 @@ class FormatOptions extends StatelessWidget {
             cfg.save();
           },
         );
-        final manualNote = !cfg.boldBody && !Platform.isWindows
-            ? 'Gras manuel : le gras mot par mot est disponible dans l\'éditeur Windows ; sur Android le texte part sans gras.'
-            : null;
+        final onAndroid = Platform.isAndroid;
         if (compact) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [bold, spacing]),
-              if (manualNote != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(manualNote, style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-                ),
+              Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [if (!onAndroid) bold, spacing]),
             ],
           );
         }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (onAndroid) ...[
+              Text('Gras', style: Theme.of(context).textTheme.labelLarge),
+              const SizedBox(height: 4),
+              Text(
+                'Sur Android, le texte du message part toujours en gras. La signature reste telle quelle.',
+                style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+              ),
+            ] else ...[
             Text('Gras', style: Theme.of(context).textTheme.labelLarge),
             const SizedBox(height: 4),
             Text(
@@ -70,11 +71,7 @@ class FormatOptions extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             bold,
-            if (manualNote != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(manualNote, style: TextStyle(fontSize: 12.5, color: Colors.orange.shade800)),
-              ),
+            ],
             const SizedBox(height: 16),
             Text('Espacement des lignes', style: Theme.of(context).textTheme.labelLarge),
             const SizedBox(height: 4),
