@@ -3,6 +3,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import '../services/theme_service.dart';
+import '../widgets/format_options.dart';
 
 class AppearanceScreen extends StatefulWidget {
   const AppearanceScreen({super.key});
@@ -98,6 +99,10 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                     onChanged: (v) => theme.setZoom(v),
                   ),
                   const SizedBox(height: 16),
+                  Text('Mise en forme des messages', style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 10),
+                  const FormatOptions(),
+                  const SizedBox(height: 24),
                   Text('Mode d\'affichage', style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 12),
                   SegmentedButton<AppBrightnessMode>(

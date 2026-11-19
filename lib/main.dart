@@ -305,10 +305,9 @@ class _SplashScreen extends StatelessWidget {
                 child: Image.file(File(logoPath), width: 84, height: 84, fit: BoxFit.cover),
               )
             else
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(color: colorScheme.primaryContainer, shape: BoxShape.circle),
-                child: Icon(Icons.mark_email_read_outlined, size: 44, color: colorScheme.onPrimaryContainer),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: Image.asset('assets/icon/app_icon.png', width: 84, height: 84, fit: BoxFit.cover),
               ),
             const SizedBox(height: 20),
             Text(
@@ -742,7 +741,10 @@ class _BrandMark extends StatelessWidget {
         child: Image.file(File(path), width: size, height: size, fit: BoxFit.cover),
       );
     }
-    return Icon(Icons.mark_email_read_outlined, color: Theme.of(context).colorScheme.primary, size: size);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.22),
+      child: Image.asset('assets/icon/app_icon.png', width: size, height: size, fit: BoxFit.cover),
+    );
   }
 }
 

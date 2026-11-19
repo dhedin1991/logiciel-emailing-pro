@@ -31,6 +31,7 @@ import '../services/email_dispatch_service.dart';
 import '../services/scheduled_email_storage.dart';
 import '../services/history_storage.dart';
 import '../services/duplicate_guard.dart';
+import '../widgets/format_options.dart';
 import '../services/template_storage.dart';
 import '../services/signature_storage.dart';
 import '../services/signature_renderer.dart';
@@ -1594,6 +1595,8 @@ class _ComposeScreenState extends State<ComposeScreen> {
               ],
             ),
             const SizedBox(height: 12),
+            const FormatOptions(compact: true),
+            const SizedBox(height: 10),
             if (_rich)
               RichBodyEditor(
                 controller: _quill,
@@ -1604,7 +1607,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
               TextField(
                 controller: _bodyController,
                 decoration: const InputDecoration(labelText: 'Message', border: OutlineInputBorder()),
-                style: SendSettings.instance.boldBody ? const TextStyle(fontWeight: FontWeight.bold) : null,
+                style: TextStyle(height: SendSettings.instance.lineHeight, fontWeight: SendSettings.instance.boldBody ? FontWeight.bold : null),
                 maxLines: 10,
               ),
             const SizedBox(height: 12),

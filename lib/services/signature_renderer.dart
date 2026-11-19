@@ -133,13 +133,33 @@ class ComposedBody {
 ComposedBody composeBody(String body, Signature? signature, {String? bodyHtml}) {
   // Le message (pas la signature) est envoyé en gras tant que le réglage est actif.
   final bold = SendSettings.instance.boldBody;
-  if (signature == null && bodyHtml == null && !bold) return ComposedBody(body, null);
+  final cfg = SendSettings.instance;
+  if (signature == null && bodyHtml == null && !bold && cfg.lineSpacing == 0) return ComposedBody(body, null);
   final text = signature == null ? body : '$body\n\n${signatureText(signature)}';
-  final inner = bodyHtml ?? _esc(body).replaceAll(RegExp(r'\r?\n'), '<br>');
+  final inner = bodyHtml != null
+      ? applyParagraphSpacing(bodyHtml, cfg.paragraphGapPx)
+      : _esc(body).replaceAll(RegExp(r'\r?\n'), '<br>');
   final weight = bold ? 'font-weight:bold;' : '';
-  final html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#111827;line-height:1.5;$weight">$inner</div>'
+  final html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#111827;line-height:${cfg.lineHeight};$weight">$inner</div>'
       '${signature == null ? '' : signatureHtml(signature)}';
   return ComposedBody(text, html);
+}
+
+/// Les éditeurs enrichis écrivent chaque ligne dans un paragraphe <p> ; les messageries ajoutent alors
+/// un grand espace entre les lignes. On impose ici l'espace choisi (0 = lignes collées, comme un simple retour à la ligne).
+String applyParagraphSpacing(String html, int gapPx) {
+  final margin = 'margin:0 0 ${gapPx}px 0;';
+  final styleRe = RegExp(r'style\s*=\s*"([^"]*)"', caseSensitive: false);
+  return html.replaceAllMapped(RegExp(r'<p(\s[^>]*)?>', caseSensitive: false), (m) {
+    final attrs = m.group(1) ?? '';
+    final sm = styleRe.firstMatch(attrs);
+    if (sm != null) {
+      final old = sm.group(1)!.trim();
+      final sep = old.isEmpty || old.endsWith(';') ? '' : ';';
+      return '<p${attrs.replaceRange(sm.start, sm.end, 'style="$old$sep$margin"')}>';
+    }
+    return '<p$attrs style="$margin">';
+  });
 }
 
 /// Échappe un texte inséré dans du HTML (noms de contacts dans une campagne).

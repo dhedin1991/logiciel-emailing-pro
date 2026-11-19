@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/send_settings.dart';
 import '../widgets/settings_card.dart';
+import '../widgets/format_options.dart';
 
 /// Paramètres › Envoi : cadence et quotas, avec des valeurs de départ pour chaque campagne.
 class SendSettingsScreen extends StatefulWidget {
@@ -104,16 +105,7 @@ class _SendSettingsScreenState extends State<SendSettingsScreen> {
                   (v) => _cfg.stopPercent = v),
             ]),
             SettingsCard(title: 'MISE EN FORME', icon: Icons.format_bold, color: const Color(0xFF7E57C2), children: [
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Envoyer le texte du message en gras'),
-                subtitle: const Text('S\'applique aux envois simples, en masse, programmés et aux tests. La signature reste telle quelle.'),
-                value: _cfg.boldBody,
-                onChanged: (v) async {
-                  setState(() => _cfg.boldBody = v);
-                  await _cfg.save();
-                },
-              ),
+              const FormatOptions(),
             ]),
             SettingsCard(title: 'DÉSINSCRIPTION', icon: Icons.unsubscribe_outlined, color: const Color(0xFF009688), children: [
               SwitchListTile(

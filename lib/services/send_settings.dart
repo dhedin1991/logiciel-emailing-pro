@@ -43,6 +43,14 @@ class SendSettings extends ChangeNotifier {
   /// Le texte du message part toujours en gras (la signature reste telle quelle).
   bool boldBody = true;
 
+  /// Espacement des lignes du message : 0 = serré, 1 = normal, 2 = aéré.
+  int lineSpacing = 0;
+
+  double get lineHeight => const [1.3, 1.5, 1.8][lineSpacing.clamp(0, 2)];
+
+  /// Espace (px) entre deux paragraphes dans l'e-mail envoyé.
+  int get paragraphGapPx => const [0, 6, 12][lineSpacing.clamp(0, 2)];
+
   bool _loaded = false;
 
   Future<File> _file() async {
@@ -70,6 +78,7 @@ class SendSettings extends ChangeNotifier {
           failStreakStop = n('failStreakStop', failStreakStop);
           optOutFooter = j['optOutFooter'] == true;
           boldBody = j['boldBody'] != false;
+          lineSpacing = n('lineSpacing', lineSpacing).clamp(0, 2);
           final t = j['optOutText'];
           if (t is String && t.trim().isNotEmpty) optOutText = t;
         }
@@ -113,6 +122,7 @@ class SendSettings extends ChangeNotifier {
         'failStreakStop': failStreakStop,
         'optOutFooter': optOutFooter,
         'boldBody': boldBody,
+        'lineSpacing': lineSpacing,
         'optOutText': optOutText,
       }));
     } catch (_) {
@@ -132,6 +142,7 @@ class SendSettings extends ChangeNotifier {
     stopPercent = defaultStopPercent;
     optOutFooter = false;
     boldBody = true;
+    lineSpacing = 0;
     failStreakStop = 5;
     await save();
   }

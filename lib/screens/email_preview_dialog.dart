@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/send_settings.dart';
 
 Future<bool> showEmailPreviewDialog(
   BuildContext context, {
@@ -50,8 +51,8 @@ Future<bool> showEmailPreviewDialog(
                 child: body.isEmpty
                     ? const Text('(message vide)')
                     : (boldLength <= 0 || boldLength >= body.length
-                        ? Text(body, style: boldLength > 0 ? const TextStyle(fontWeight: FontWeight.bold) : null)
-                        : Text.rich(TextSpan(children: [
+                        ? Text(body, style: TextStyle(height: SendSettings.instance.lineHeight, fontWeight: boldLength > 0 ? FontWeight.bold : null))
+                        : Text.rich(TextSpan(style: TextStyle(height: SendSettings.instance.lineHeight), children: [
                             TextSpan(text: body.substring(0, boldLength), style: const TextStyle(fontWeight: FontWeight.bold)),
                             TextSpan(text: body.substring(boldLength)),
                           ]))),
