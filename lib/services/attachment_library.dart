@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:path_provider/path_provider.dart';
+import 'app_dirs.dart';
 import 'package:uuid/uuid.dart';
 
 /// Un fichier gardé dans la bibliothèque de pièces jointes (copié dans le dossier de l'application).

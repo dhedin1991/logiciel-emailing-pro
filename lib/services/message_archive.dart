@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:path_provider/path_provider.dart';
+import 'app_dirs.dart';
 import 'package:uuid/uuid.dart';
 import 'corrupt_file_guard.dart';
 

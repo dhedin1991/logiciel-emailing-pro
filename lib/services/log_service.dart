@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'package:path_provider/path_provider.dart';
+import 'app_dirs.dart';
 
 /// Journal local simple (fichier texte, une ligne par événement) pour
 /// diagnostiquer les problèmes de synchronisation et d'envoi. Ne contient

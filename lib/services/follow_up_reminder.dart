@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'package:path_provider/path_provider.dart';
+import 'app_dirs.dart';
 import 'history_storage.dart';
 
 /// Rappel de relance : repère la campagne récente (au moins 5 envois réussis, même objet,

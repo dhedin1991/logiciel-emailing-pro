@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
-import 'package:path_provider/path_provider.dart';
+import 'app_dirs.dart';
 import '../models/contact.dart';
 import '../models/contact_list.dart';
 import '../models/message_template.dart';

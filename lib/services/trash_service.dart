@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
+import 'app_dirs.dart';
 import 'package:uuid/uuid.dart';
 import '../models/trash_item.dart';
 import 'corrupt_file_guard.dart';

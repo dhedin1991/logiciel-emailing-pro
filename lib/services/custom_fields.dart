@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:path_provider/path_provider.dart';
+import 'app_dirs.dart';
 import 'signature_renderer.dart' show escapeHtml;
 
 /// Champs personnalisés définis par l'utilisateur (ville, secteur…). Chaque contact peut

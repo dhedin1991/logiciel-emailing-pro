@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'package:path_provider/path_provider.dart';
+import 'app_dirs.dart';
 
 /// Suit si le tutoriel de bienvenue a déjà été affiché, pour ne le montrer
 /// qu'une seule fois (au tout premier lancement de l'application).

@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:path_provider/path_provider.dart';
+import 'app_dirs.dart';
 
 /// Un test A/B sur l'objet : deux objets envoyés à deux moitiés tirées au hasard de la liste.
 class AbTest {

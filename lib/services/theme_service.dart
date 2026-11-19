@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
+import 'app_dirs.dart';
 
 /// Mode d'affichage choisi par l'utilisateur (indépendant du thème système).
 enum AppBrightnessMode { system, light, dark }

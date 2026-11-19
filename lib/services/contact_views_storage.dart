@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:path_provider/path_provider.dart';
+import 'app_dirs.dart';
 import 'corrupt_file_guard.dart';
 
 /// Une « vue » enregistrée de la liste des contacts : recherche, filtres et tri.

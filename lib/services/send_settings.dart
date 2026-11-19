@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
+import 'app_dirs.dart';
 
 /// Réglages d'envoi enregistrés une fois pour toutes (Paramètres › Envoi) : ils servent de valeurs
 /// de départ à chaque nouvelle campagne et à la protection des comptes.
