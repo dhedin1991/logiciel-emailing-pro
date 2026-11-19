@@ -3,6 +3,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import '../services/theme_service.dart';
+import '../widgets/app_logo.dart';
 import '../widgets/format_options.dart';
 
 class AppearanceScreen extends StatefulWidget {
@@ -155,10 +156,32 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                     },
                   ),
                   const SizedBox(height: 32),
+                  Text('Logo de l\'application', style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Choisissez et changez le logo quand vous voulez : il s\'affiche dans le menu, la barre du haut et l\'écran de démarrage. '
+                    'L\'icône installée (barre des tâches, écran d\'accueil du téléphone) reste le logo E.',
+                    style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      for (final (id, name) in appLogoChoices)
+                        _LogoChoice(
+                          id: id,
+                          name: name,
+                          selected: theme.customLogoPath == null && theme.appLogoId == id,
+                          onTap: () => theme.setAppLogoId(id),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 28),
                   Text('Logo personnalisé', style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 4),
                   Text(
-                    'Affiché à la place de l\'icône par défaut, dans la barre du haut et le menu latéral.',
+                    'Votre propre image, affichée à la place des logos ci-dessus.',
                     style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
                   ),
                   const SizedBox(height: 12),
@@ -249,6 +272,47 @@ class _ThemeSwatchCard extends StatelessWidget {
                   ),
                 ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LogoChoice extends StatelessWidget {
+  final String id;
+  final String name;
+  final bool selected;
+  final VoidCallback onTap;
+  const _LogoChoice({required this.id, required this.name, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Logo ${id.toUpperCase()} : $name',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          width: 104,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: selected ? cs.primary : cs.outlineVariant, width: selected ? 2.5 : 1),
+          ),
+          child: Column(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Image.asset(appLogoAsset(id), width: 64, height: 64),
+              ),
+              const SizedBox(height: 6),
+              Text('${id.toUpperCase()} · $name',
+                  textAlign: TextAlign.center, style: const TextStyle(fontSize: 11.5), maxLines: 2),
             ],
           ),
         ),

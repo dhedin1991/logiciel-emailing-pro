@@ -22,6 +22,7 @@ import 'screens/onboarding_dialog.dart';
 import 'screens/drafts_screen.dart';
 import 'screens/trash_screen.dart';
 import 'services/trash_service.dart';
+import 'widgets/app_logo.dart';
 import 'widgets/resume_campaign.dart';
 import 'widgets/workspace_shell.dart';
 import 'widgets/account_alert_banner.dart';
@@ -292,23 +293,13 @@ class _SplashScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final logoPath = ThemeService.instance.customLogoPath;
     return Scaffold(
       backgroundColor: colorScheme.surface,
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (logoPath != null && File(logoPath).existsSync())
-              ClipRRect(
-                borderRadius: BorderRadius.circular(20),
-                child: Image.file(File(logoPath), width: 84, height: 84, fit: BoxFit.cover),
-              )
-            else
-              ClipRRect(
-                borderRadius: BorderRadius.circular(20),
-                child: Image.asset('assets/icon/app_icon.png', width: 84, height: 84, fit: BoxFit.cover),
-              ),
+              const AppLogo(size: 84),
             const SizedBox(height: 20),
             Text(
               'Emailing Pro',
@@ -733,19 +724,7 @@ class _BrandMark extends StatelessWidget {
   const _BrandMark({required this.size});
 
   @override
-  Widget build(BuildContext context) {
-    final path = ThemeService.instance.customLogoPath;
-    if (path != null && File(path).existsSync()) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(size * 0.22),
-        child: Image.file(File(path), width: size, height: size, fit: BoxFit.cover),
-      );
-    }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(size * 0.22),
-      child: Image.asset('assets/icon/app_icon.png', width: size, height: size, fit: BoxFit.cover),
-    );
-  }
+  Widget build(BuildContext context) => AppLogo(size: size);
 }
 
 class _Section {

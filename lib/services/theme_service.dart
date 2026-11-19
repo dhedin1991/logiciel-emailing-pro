@@ -56,6 +56,7 @@ class ThemeService extends ChangeNotifier {
   String _presetId = terminalThemeId;
   AppBrightnessMode _mode = AppBrightnessMode.system;
   String? _customLogoPath;
+  String _appLogoId = 'e';
   bool _loaded = false;
   AppDensity _density = AppDensity.compact;
   double _zoom = 1.0;
@@ -71,6 +72,7 @@ class ThemeService extends ChangeNotifier {
   String get presetId => _presetId;
   AppBrightnessMode get mode => _mode;
   String? get customLogoPath => _customLogoPath;
+  String get appLogoId => _appLogoId;
 
   AppThemePreset get preset =>
       appThemePresets.firstWhere((p) => p.id == _presetId, orElse: () => appThemePresets.first);
@@ -115,6 +117,8 @@ class ThemeService extends ChangeNotifier {
           orElse: () => AppBrightnessMode.system,
         );
         _customLogoPath = data['customLogoPath'] as String?;
+        final logoId = data['appLogoId'];
+        if (logoId is String && 'abcdef'.contains(logoId) && logoId.length == 1) _appLogoId = logoId;
         _density = AppDensity.values.firstWhere(
           (d) => d.name == data['density'],
           orElse: () => AppDensity.compact,
@@ -144,6 +148,7 @@ class ThemeService extends ChangeNotifier {
         'zoom': _zoom,
         'mode': _mode.name,
         'customLogoPath': _customLogoPath,
+        'appLogoId': _appLogoId,
       }));
     } catch (_) {
       // Non bloquant : le choix reste actif pour la session en cours.
@@ -191,6 +196,15 @@ class ThemeService extends ChangeNotifier {
   /// dossier de l'application) à afficher à la place de l'icône par défaut.
   Future<void> setCustomLogoPath(String? path) async {
     _customLogoPath = path;
+    notifyListeners();
+    await _save();
+  }
+
+  /// Choisit un des logos proposés (A à F) ; il remplace une image personnalisée éventuelle.
+  Future<void> setAppLogoId(String id) async {
+    if (id.length != 1 || !'abcdef'.contains(id)) return;
+    _appLogoId = id;
+    _customLogoPath = null;
     notifyListeners();
     await _save();
   }
