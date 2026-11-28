@@ -19,8 +19,14 @@ class _SecurityScreenState extends State<SecurityScreen> {
   String? _statusMessage;
   bool _statusIsError = false;
   final _biometric = BiometricService();
-  bool _biometricSupported = false;
-  bool _biometricEnabled = false;
+  BiometricStatus _bioStatus = BiometricStatus.noHardware;
+  final Map<BiometricScope, bool> _bioOn = {};
+  static const _bioOptions = <(BiometricScope, String, String)>[
+    (BiometricScope.unlock, 'Déverrouiller avec l\'empreinte', 'À l\'ouverture du logiciel, à la place de taper le mot de passe.'),
+    (BiometricScope.bulkSend, 'Confirmer les envois en masse', 'L\'empreinte est demandée avant chaque campagne.'),
+    (BiometricScope.protectedZones, 'Protéger Comptes et Sécurité', 'L\'empreinte est demandée pour ouvrir ces deux rubriques des Paramètres.'),
+    (BiometricScope.inactivityLock, 'Reverrouiller après inactivité', 'Quand vous revenez dans l\'application après plus d\'1 minute.'),
+  ];
 
   @override
   void initState() {
@@ -29,14 +35,26 @@ class _SecurityScreenState extends State<SecurityScreen> {
   }
 
   Future<void> _loadBiometric() async {
-    final supported = await _biometric.isSupported();
-    final enabled = supported && await _biometric.isEnabled();
-    if (mounted) {
-      setState(() {
-        _biometricSupported = supported;
-        _biometricEnabled = enabled;
-      });
+    final st = await _biometric.status();
+    final on = <BiometricScope, bool>{};
+    for (final sc in BiometricScope.values) {
+      on[sc] = st == BiometricStatus.available && await _biometric.isEnabled(sc);
     }
+    if (!mounted) return;
+    setState(() {
+      _bioStatus = st;
+      _bioOn
+        ..clear()
+        ..addAll(on);
+    });
+  }
+
+  Future<void> _toggleBio(BiometricScope scope, bool v) async {
+    // Pour activer, il faut réussir l'empreinte une première fois (preuve que ça marche).
+    if (v && !await _biometric.authenticate(reason: 'Vérifiez votre empreinte pour activer cette option')) return;
+    await _biometric.setEnabled(v, scope);
+    if (!mounted) return;
+    setState(() => _bioOn[scope] = v);
   }
 
   @override
@@ -119,6 +137,31 @@ class _SecurityScreenState extends State<SecurityScreen> {
                 style: TextStyle(color: Colors.grey.shade600),
               ),
               const SizedBox(height: 16),
+              SettingsCard(title: 'EMPREINTE DIGITALE', icon: Icons.fingerprint, children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: (_bioStatus == BiometricStatus.available ? Colors.green : Colors.orange).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(children: [
+                    Icon(_bioStatus == BiometricStatus.available ? Icons.check_circle_outline : Icons.info_outline, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(BiometricService.explain(_bioStatus))),
+                  ]),
+                ),
+                const SizedBox(height: 8),
+                for (final o in _bioOptions)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(o.$2),
+                    subtitle: Text(o.$3),
+                    value: _bioOn[o.$1] ?? false,
+                    onChanged: _bioStatus == BiometricStatus.available ? (v) => _toggleBio(o.$1, v) : null,
+                  ),
+                const Text('Le mot de passe reste toujours possible : l\'empreinte ne remplace jamais l\'accès.',
+                    style: TextStyle(fontSize: 12)),
+              ]),
               SettingsCard(title: 'VERROUILLAGE', icon: Icons.lock_outline, children: [
               Container(
                 padding: const EdgeInsets.all(12),
@@ -136,22 +179,6 @@ class _SecurityScreenState extends State<SecurityScreen> {
                   ],
                 ),
               ),
-              if (_biometricSupported) ...[
-                const SizedBox(height: 12),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  secondary: const Icon(Icons.fingerprint),
-                  title: const Text('Déverrouiller avec l\'empreinte'),
-                  subtitle: const Text('Le mot de passe reste toujours possible.'),
-                  value: _biometricEnabled,
-                  onChanged: (v) async {
-                    if (v && !await _biometric.authenticate()) return; // il faut réussir une première fois
-                    await _biometric.setEnabled(v);
-                    if (!mounted) return;
-                    setState(() => _biometricEnabled = v);
-                  },
-                ),
-              ],
               ]),
               SettingsCard(title: 'IDENTIFIANT ET MOT DE PASSE', icon: Icons.badge_outlined, children: [
               TextField(

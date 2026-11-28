@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/biometric_service.dart';
 import 'accounts_screen.dart';
 import 'signatures_screen.dart';
 import 'sync_screen.dart';
@@ -27,6 +28,24 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   int _index = 0;
+  bool _zonesUnlocked = false;
+
+  static bool _isProtected(_Item it) => it.label == 'Comptes d\'envoi' || it.label == 'Mot de passe' || it.label == 'Sécurité et empreinte';
+
+  /// Ouvre une rubrique ; les rubriques sensibles demandent l'empreinte si l'option est active.
+  Future<void> _go(int i) async {
+    if (!_zonesUnlocked && _isProtected(_items[i])) {
+      final ok = await BiometricService().guard(BiometricScope.protectedZones, reason: 'Empreinte requise pour ouvrir cette rubrique');
+      if (!ok) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Rubrique protégée : empreinte non validée.')));
+        }
+        return;
+      }
+      _zonesUnlocked = true;
+    }
+    if (mounted) setState(() => _index = i);
+  }
 
   static final List<_Item> _items = [
     _Item('GÉNÉRAL', 'Apparence, affichage et zoom', Icons.palette_outlined, () => const AppearanceScreen()),
@@ -57,7 +76,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 for (var i = 0; i < _items.length; i++)
                   DropdownMenuItem(value: i, child: Text('${_items[i].group} › ${_items[i].label}')),
               ],
-              onChanged: (v) => setState(() => _index = v ?? 0),
+              onChanged: (v) => _go(v ?? 0),
             ),
           ),
           Expanded(child: body),
@@ -78,7 +97,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
       final on = i == _index;
       children.add(InkWell(
-        onTap: () => setState(() => _index = i),
+        onTap: () => _go(i),
         child: Container(
           padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
           decoration: BoxDecoration(

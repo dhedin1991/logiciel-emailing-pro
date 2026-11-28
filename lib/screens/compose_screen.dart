@@ -16,6 +16,7 @@ import '../widgets/daily_send_counter.dart';
 import '../services/campaign_recovery_service.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../services/biometric_service.dart';
 import '../services/net_utils.dart';
 import 'package:uuid/uuid.dart';
 import '../models/contact.dart';
@@ -1019,6 +1020,15 @@ class _ComposeScreenState extends State<ComposeScreen> {
   }
 
   Future<void> _sendBulk() async {
+    if (!await BiometricService().guard(BiometricScope.bulkSend, reason: 'Confirmez l\'envoi en masse avec votre empreinte')) {
+      if (mounted) {
+        setState(() {
+          _statusMessage = 'Envoi annulé : l\'empreinte n\'a pas été validée.';
+          _statusIsError = true;
+        });
+      }
+      return;
+    }
     final recipients = _contacts.where((c) => _selectedContactIds.contains(c.id)).toList();
     // Les contacts « Ne plus contacter » ne reçoivent jamais d'envoi en masse.
     final excludedCount = recipients.where(_isUnsubscribed).length;

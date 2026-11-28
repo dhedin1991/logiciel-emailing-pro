@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'widgets/inactivity_lock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart' show FlutterQuillLocalizations;
 import 'package:google_fonts/google_fonts.dart';
@@ -279,7 +280,7 @@ class _EmailingProAppState extends State<EmailingProApp> {
           supportedLocales: FlutterQuillLocalizations.supportedLocales,
           home: AnimatedSwitcher(
             duration: const Duration(milliseconds: 350),
-            child: _showSplash ? _SplashScreen(key: const ValueKey('splash')) : const LoginGateScreen(key: ValueKey('app'), child: HomeShell()),
+            child: _showSplash ? _SplashScreen(key: const ValueKey('splash')) : const LoginGateScreen(key: ValueKey('app'), child: InactivityLock(child: HomeShell())),
           ),
         );
       },

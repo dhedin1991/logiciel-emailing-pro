@@ -1,38 +1,96 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 
-/// Déverrouillage par empreinte (Android). Le mot de passe reste toujours disponible :
-/// l'empreinte n'est qu'un raccourci, jamais le seul accès.
+/// Pourquoi l'empreinte est (ou n'est pas) utilisable sur cet appareil.
+enum BiometricStatus { available, notAndroid, noHardware, notEnrolled }
+
+/// Les endroits où l'on peut exiger l'empreinte.
+enum BiometricScope {
+  unlock('app_lock_biometric'),
+  bulkSend('bio_bulk_send'),
+  protectedZones('bio_protected_zones'),
+  inactivityLock('bio_inactivity_lock');
+
+  final String key;
+  const BiometricScope(this.key);
+}
+
+/// Empreinte digitale (Android). Le mot de passe reste toujours disponible :
+/// l'empreinte n'est qu'un raccourci / une confirmation, jamais le seul accès.
 class BiometricService {
-  static const _key = 'app_lock_biometric';
+  /// Délai d'inactivité (en arrière-plan) avant reverrouillage.
+  static const inactivityDelay = Duration(minutes: 1);
+
+  /// Quand l'écran de verrouillage est déjà en train de demander l'empreinte,
+  /// on ne la redemande pas en doublon (ex. retour de la boîte système).
+  static bool busy = false;
+
   final _auth = LocalAuthentication();
   final _storage = const FlutterSecureStorage();
 
-  Future<bool> isSupported() async {
-    if (!Platform.isAndroid) return false;
+  Future<BiometricStatus> status() async {
+    if (!Platform.isAndroid) return BiometricStatus.notAndroid;
     try {
-      if (!await _auth.canCheckBiometrics) return false;
-      return (await _auth.getAvailableBiometrics()).isNotEmpty;
+      if (!await _auth.isDeviceSupported() && !await _auth.canCheckBiometrics) {
+        return BiometricStatus.noHardware;
+      }
+      if (!await _auth.canCheckBiometrics) return BiometricStatus.noHardware;
+      final list = await _auth.getAvailableBiometrics();
+      return list.isEmpty ? BiometricStatus.notEnrolled : BiometricStatus.available;
     } catch (_) {
-      return false;
+      return BiometricStatus.noHardware;
     }
   }
 
-  Future<bool> isEnabled() async => (await _storage.read(key: _key)) == 'true';
+  Future<bool> isSupported() async => (await status()) == BiometricStatus.available;
 
-  Future<void> setEnabled(bool value) => _storage.write(key: _key, value: value ? 'true' : 'false');
+  static String explain(BiometricStatus s) {
+    switch (s) {
+      case BiometricStatus.available:
+        return 'Empreinte prête à l\'emploi sur ce téléphone.';
+      case BiometricStatus.notAndroid:
+        return 'L\'empreinte fonctionne uniquement sur Android. Sur Windows, le mot de passe reste utilisé.';
+      case BiometricStatus.noHardware:
+        return 'Ce téléphone n\'a pas de lecteur d\'empreinte utilisable par l\'application.';
+      case BiometricStatus.notEnrolled:
+        return 'Aucune empreinte n\'est enregistrée sur ce téléphone. Ajoutez-en une dans '
+            'Réglages Android > Sécurité > Empreinte digitale, puis revenez ici.';
+    }
+  }
 
-  Future<bool> authenticate() async {
+  Future<bool> isEnabled([BiometricScope scope = BiometricScope.unlock]) async =>
+      (await _storage.read(key: scope.key)) == 'true';
+
+  Future<void> setEnabled(bool value, [BiometricScope scope = BiometricScope.unlock]) =>
+      _storage.write(key: scope.key, value: value ? 'true' : 'false');
+
+  Future<bool> authenticate({String reason = 'Déverrouillez Logiciel Emailing Pro'}) async {
     try {
-      return await _auth.authenticate(
-        localizedReason: 'Déverrouillez Logiciel Emailing Pro',
-        biometricOnly: true,
-      );
+      return await _auth.authenticate(localizedReason: reason, biometricOnly: true);
     } on LocalAuthException {
       return false;
     } catch (_) {
       return false;
     }
   }
+
+  /// Porte de sécurité : renvoie true si l'option [scope] est désactivée
+  /// (rien à demander) ou si l'empreinte a été validée.
+  /// Si l'empreinte n'est plus utilisable (supprimée du téléphone), on laisse passer :
+  /// l'utilisateur ne doit jamais être bloqué dehors par sa propre option.
+  Future<bool> guard(BiometricScope scope, {required String reason}) async {
+    if (!await isEnabled(scope)) return true;
+    if (!await isSupported()) return true;
+    busy = true;
+    try {
+      return await authenticate(reason: reason);
+    } finally {
+      busy = false;
+    }
+  }
+
+  @visibleForTesting
+  static String keyFor(BiometricScope s) => s.key;
 }
