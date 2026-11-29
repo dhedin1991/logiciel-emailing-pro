@@ -195,7 +195,14 @@ class BulkSendQueueService extends ChangeNotifier {
     if (stopAt > 0) {
       try {
         alreadyToday = await HistoryStorage().countSuccessToday(account.email);
-      } catch (_) {}
+      } catch (e) {
+        // Par prudence : sans l'historique du jour, on ne sait pas combien ce compte a déjà envoyé.
+        abortReason = 'Envoi non lancé : l\'historique du jour est illisible, la limite quotidienne de '
+            '${account.email} ne peut pas être vérifiée. Rien n\'est parti. Réessayez dans un instant ($e).';
+        isRunning = false;
+        notifyListeners();
+        return;
+      }
     }
     var processed = 0;
     var failStreak = 0;
