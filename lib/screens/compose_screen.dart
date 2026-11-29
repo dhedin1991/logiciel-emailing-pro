@@ -1667,7 +1667,9 @@ class _ComposeScreenState extends State<ComposeScreen> {
             if (_rich)
               RichBodyEditor(
                 controller: _quill,
-                height: (MediaQuery.of(context).size.height * (_rich ? 0.58 : 0.50)).clamp(340.0, 960.0),
+                height: (wide && ThemeService.instance.composeColumns)
+                    ? (MediaQuery.of(context).size.height - 330).clamp(420.0, 1500.0)
+                    : (MediaQuery.of(context).size.height * (_rich ? 0.58 : 0.50)).clamp(340.0, 960.0),
                 bold: SendSettings.instance.boldBody,
               )
             else
@@ -1894,6 +1896,38 @@ class _ComposeScreenState extends State<ComposeScreen> {
       ),
     );
 
+    // Deux colonnes qui remplissent toute la fenêtre : le message (grand éditeur) à gauche ;
+    // expéditeur, destinataires, options et boutons à droite. Chaque colonne défile seule.
+    final Widget body = twoCols
+        ? Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ...headerW,
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 6, child: SingleChildScrollView(child: msgCard)),
+                      const SizedBox(width: 18),
+                      Expanded(
+                        flex: 4,
+                        child: SingleChildScrollView(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [senderCard, recipCard, if (!_bulkMode) optCard, ...actW, ...actButtonsW],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          )
+        : scrollView;
+
     if (!_rich) {
       return Column(
         children: [
@@ -1953,7 +1987,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                 ? Attribute.clone(Attribute.ul, null)
                 : Attribute.ul),
       },
-      child: scrollView,
+      child: body,
     );
   }
 }
