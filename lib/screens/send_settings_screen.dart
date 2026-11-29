@@ -70,9 +70,7 @@ class _SendSettingsScreenState extends State<SendSettingsScreen> {
       padding: const EdgeInsets.all(24),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1400),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+        child: SettingsColumn(children: [
             Text('Limites et cadence', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 4),
             Text(

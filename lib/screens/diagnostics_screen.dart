@@ -52,9 +52,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
       child: SingleChildScrollView(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1400),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+          child: SettingsColumn(children: [
               ScreenHeader(
                 icon: Icons.health_and_safety_outlined,
                 title: 'Centre de diagnostic',

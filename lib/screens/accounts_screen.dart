@@ -287,9 +287,8 @@ class _AccountsScreenState extends State<AccountsScreen> with LoadGuard<Accounts
                     title: 'Aucun compte connecté',
                     subtitle: 'Connectez un compte Gmail ou un autre fournisseur pour commencer à envoyer.',
                   )
-                : ListView.builder(
-                    itemCount: _accounts.length,
-                    itemBuilder: (context, index) {
+                : LayoutBuilder(builder: (context, box) {
+                    final Widget Function(BuildContext, int) itemBuilder = (context, index) {
                       final account = _accounts[index];
                       return Card(
                         child: ListTile(
@@ -342,8 +341,21 @@ class _AccountsScreenState extends State<AccountsScreen> with LoadGuard<Accounts
                           ),
                         ),
                       );
-                    },
-                  ),
+                    };
+                    // Grand écran : deux colonnes de comptes au lieu d'une longue liste collée à gauche.
+                    if (box.maxWidth < 1000) {
+                      return ListView.builder(itemCount: _accounts.length, itemBuilder: itemBuilder);
+                    }
+                    final w = (box.maxWidth - 16) / 2;
+                    return SingleChildScrollView(
+                      child: Wrap(
+                        spacing: 16,
+                        children: [
+                          for (var n = 0; n < _accounts.length; n++) SizedBox(width: w, child: itemBuilder(context, n)),
+                        ],
+                      ),
+                    );
+                  }),
           ),
           const SizedBox(height: 16),
           Wrap(

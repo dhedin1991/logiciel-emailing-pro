@@ -516,9 +516,7 @@ class _SyncScreenState extends State<SyncScreen> {
     return Padding(
       padding: const EdgeInsets.all(24),
       child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+        child: SettingsColumn(children: [
             Text('Synchronisation Windows ↔ Android', style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 8),
             Text(

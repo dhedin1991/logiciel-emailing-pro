@@ -79,3 +79,32 @@ class CardGrid extends StatelessWidget {
     });
   }
 }
+
+/// Colonne de page de réglages : les cartes qui se suivent passent automatiquement sur deux colonnes
+/// en grand écran ; les autres éléments (titres, textes, avertissements) gardent toute la largeur.
+class SettingsColumn extends StatelessWidget {
+  final List<Widget> children;
+  const SettingsColumn({super.key, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    final out = <Widget>[];
+    var run = <Widget>[];
+    void flush() {
+      if (run.isEmpty) return;
+      out.add(run.length == 1 ? run.first : CardGrid(children: List<Widget>.of(run)));
+      run = <Widget>[];
+    }
+
+    for (final w in children) {
+      if (w is SettingsCard) {
+        run.add(w);
+      } else {
+        flush();
+        out.add(w);
+      }
+    }
+    flush();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: out);
+  }
+}

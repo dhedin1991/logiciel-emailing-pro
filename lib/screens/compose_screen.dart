@@ -1849,9 +1849,9 @@ class _ComposeScreenState extends State<ComposeScreen> {
       padding: EdgeInsets.all(_rich ? 24 : 14),
       // Windows : cadre large et centré. Android : pleine largeur.
       child: Align(
-        alignment: _rich ? Alignment.topCenter : Alignment.topLeft,
+        alignment: Alignment.topLeft,
         child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: twoCols ? 1700 : (_rich ? 1100 : 700)),
+        constraints: const BoxConstraints(maxWidth: double.infinity),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1871,7 +1871,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                   const SizedBox(width: 16),
                   // Colonne de droite : expéditeur, options, puis les boutons d'envoi.
                   SizedBox(
-                    width: 390,
+                    width: 420,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [senderCard, if (!_bulkMode) optCard, ...actW, ...actButtonsW],

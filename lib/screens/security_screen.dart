@@ -127,9 +127,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
       child: SingleChildScrollView(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1400),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+          child: SettingsColumn(children: [
               Text('Sécurité de l\'application', style: Theme.of(context).textTheme.headlineSmall),
               const SizedBox(height: 8),
               Text(
