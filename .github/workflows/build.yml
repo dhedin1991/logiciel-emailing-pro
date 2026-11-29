@@ -93,12 +93,6 @@ jobs:
           del pubspec_custom.yaml
           del main_custom.dart
 
-      - name: Version Windows sans empreinte digitale (Android uniquement)
-        shell: pwsh
-        run: |
-          Copy-Item ci/biometric_service_windows.dart lib/services/biometric_service.dart -Force
-          (Get-Content pubspec.yaml) | Where-Object { $_ -notmatch '^\s*local_auth:' } | Set-Content pubspec.yaml
-
       - name: Appliquer l'icône Windows personnalisée
         shell: cmd
         run: copy assets\icon\app_icon.ico windows\runner\resources\app_icon.ico

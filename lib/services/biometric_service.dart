@@ -30,9 +30,14 @@ class BiometricService {
   final _auth = LocalAuthentication();
   final _storage = const FlutterSecureStorage();
 
+  /// Android : capteur d'empreinte. Windows : Windows Hello (empreinte de l'ordinateur, visage ou code PIN).
   Future<BiometricStatus> status() async {
-    if (!Platform.isAndroid) return BiometricStatus.notAndroid;
+    if (!Platform.isAndroid && !Platform.isWindows) return BiometricStatus.notAndroid;
     try {
+      if (Platform.isWindows) {
+        // Windows Hello ne liste pas les empreintes : on demande seulement s'il est configuré.
+        return await _auth.isDeviceSupported() ? BiometricStatus.available : BiometricStatus.notEnrolled;
+      }
       if (!await _auth.isDeviceSupported() && !await _auth.canCheckBiometrics) {
         return BiometricStatus.noHardware;
       }
@@ -49,14 +54,19 @@ class BiometricService {
   static String explain(BiometricStatus s) {
     switch (s) {
       case BiometricStatus.available:
-        return 'Empreinte prête à l\'emploi sur ce téléphone.';
+        return Platform.isWindows
+            ? 'Windows Hello est prêt : empreinte de l\'ordinateur, visage ou code PIN selon votre appareil.'
+            : 'Empreinte prête à l\'emploi sur ce téléphone.';
       case BiometricStatus.notAndroid:
-        return 'L\'empreinte fonctionne uniquement sur Android. Sur Windows, le mot de passe reste utilisé.';
+        return 'L\'empreinte n\'est pas disponible sur ce système. Le mot de passe reste utilisé.';
       case BiometricStatus.noHardware:
         return 'Ce téléphone n\'a pas de lecteur d\'empreinte utilisable par l\'application.';
       case BiometricStatus.notEnrolled:
-        return 'Aucune empreinte n\'est enregistrée sur ce téléphone. Ajoutez-en une dans '
-            'Réglages Android > Sécurité > Empreinte digitale, puis revenez ici.';
+        return Platform.isWindows
+            ? 'Windows Hello n\'est pas configuré sur cet ordinateur. Ouvrez Paramètres Windows > Comptes > '
+                'Options de connexion, ajoutez votre empreinte (ou un code PIN), puis revenez ici.'
+            : 'Aucune empreinte n\'est enregistrée sur ce téléphone. Ajoutez-en une dans '
+                'Réglages Android > Sécurité > Empreinte digitale, puis revenez ici.';
     }
   }
 
@@ -68,7 +78,8 @@ class BiometricService {
 
   Future<bool> authenticate({String reason = 'Déverrouillez Logiciel Emailing Pro'}) async {
     try {
-      return await _auth.authenticate(localizedReason: reason, biometricOnly: true);
+      // Sous Windows, Windows Hello gère lui-même empreinte / visage / PIN (le mode « biométrie seule » n'existe pas).
+      return await _auth.authenticate(localizedReason: reason, biometricOnly: Platform.isAndroid);
     } on LocalAuthException {
       return false;
     } catch (_) {
