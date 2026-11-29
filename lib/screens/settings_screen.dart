@@ -148,9 +148,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (!wide) {
       final kids = <Widget>[];
       String? last;
-      List<_Item> block = [];
+      var block = <_Item>[];
       void flush() {
         if (block.isEmpty) return;
+        // Copie : `block` est vidé juste après, et les boutons s'en serviront plus tard.
+        final rows = List<_Item>.of(block);
         kids.add(Container(
           decoration: BoxDecoration(
             color: cs.surfaceContainerLow,
@@ -159,19 +161,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           clipBehavior: Clip.antiAlias,
           child: Column(children: [
-            for (var i = 0; i < block.length; i++) ...[
+            for (var i = 0; i < rows.length; i++) ...[
               if (i > 0) Divider(height: 1, color: cs.outlineVariant),
               ListTile(
                 leading: Container(
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(10)),
-                  child: Icon(block[i].icon, size: 19, color: cs.onPrimaryContainer),
+                  child: Icon(rows[i].icon, size: 19, color: cs.onPrimaryContainer),
                 ),
-                title: Text(block[i].label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
-                subtitle: Text(block[i].subtitle, style: const TextStyle(fontSize: 12)),
+                title: Text(rows[i].label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
+                subtitle: Text(rows[i].subtitle, style: const TextStyle(fontSize: 12)),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => _openPhone(block[i]),
+                onTap: () => _openPhone(rows[i]),
               ),
             ],
           ]),

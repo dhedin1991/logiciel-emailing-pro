@@ -81,8 +81,13 @@ class BiometricService {
   /// Si l'empreinte n'est plus utilisable (supprimée du téléphone), on laisse passer :
   /// l'utilisateur ne doit jamais être bloqué dehors par sa propre option.
   Future<bool> guard(BiometricScope scope, {required String reason}) async {
-    if (!await isEnabled(scope)) return true;
-    if (!await isSupported()) return true;
+    try {
+      if (!await isEnabled(scope).timeout(const Duration(seconds: 4))) return true;
+      if (!await isSupported().timeout(const Duration(seconds: 4))) return true;
+    } catch (_) {
+      // Coffre ou capteur illisible : on ne bloque jamais l'utilisateur dehors.
+      return true;
+    }
     busy = true;
     try {
       return await authenticate(reason: reason);
