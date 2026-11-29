@@ -49,3 +49,33 @@ class SettingsCard extends StatelessWidget {
     );
   }
 }
+
+/// Place des cartes sur deux colonnes quand la place le permet (Windows, grand écran),
+/// sur une seule colonne sinon (téléphone). L'ordre se lit de gauche à droite.
+class CardGrid extends StatelessWidget {
+  final List<Widget> children;
+  final double breakpoint;
+  const CardGrid({super.key, required this.children, this.breakpoint = 960});
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, c) {
+      if (c.maxWidth < breakpoint || children.length < 2) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: children);
+      }
+      final left = <Widget>[];
+      final right = <Widget>[];
+      for (var i = 0; i < children.length; i++) {
+        (i.isEven ? left : right).add(children[i]);
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: left)),
+          const SizedBox(width: 20),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: right)),
+        ],
+      );
+    });
+  }
+}

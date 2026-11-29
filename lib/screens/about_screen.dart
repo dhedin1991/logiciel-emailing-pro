@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
 
-  static const appVersion = '1.20.1';
+  static const appVersion = '1.21.0';
   static const buildNumber = '1';
   static const releaseDate = '2026-08-25';
 

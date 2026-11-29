@@ -234,7 +234,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Row(
       children: [
         Container(
-          width: 290,
+          width: 270,
           color: cs.surfaceContainerLow,
           child: Column(children: [
             Padding(padding: const EdgeInsets.all(12), child: _searchBox()),
@@ -247,7 +247,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(28, 22, 28, 6),
+                padding: const EdgeInsets.fromLTRB(28, 22, 28, 12),
                 child: Row(children: [
                   Container(
                     width: 46,

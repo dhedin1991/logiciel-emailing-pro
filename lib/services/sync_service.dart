@@ -15,6 +15,7 @@ import '../models/contact_list.dart';
 import '../models/email_account.dart';
 import '../models/snippet.dart';
 import 'account_storage.dart';
+import 'note_storage.dart';
 import 'backup_crypto.dart';
 import 'contact_list_storage.dart';
 import 'snippet_storage.dart';
@@ -130,7 +131,9 @@ class SyncService {
 
   Future<bool> isAutoSyncEnabled() async => (await _secureStorage.read(key: 'sync_auto')) != 'false';
   Future<void> setAutoSync(bool v) => _secureStorage.write(key: 'sync_auto', value: v ? 'true' : 'false');
-  Future<bool> isAccountSyncEnabled() async => (await _secureStorage.read(key: 'sync_accounts')) == 'true';
+  // Activée par défaut : les comptes d'envoi suivent l'utilisateur d'un appareil à l'autre
+  // (chiffrés), sauf s'il a lui-même désactivé l'option.
+  Future<bool> isAccountSyncEnabled() async => (await _secureStorage.read(key: 'sync_accounts')) != 'false';
   Future<void> setAccountSync(bool v) => _secureStorage.write(key: 'sync_accounts', value: v ? 'true' : 'false');
   Future<bool> hasSyncedBefore() async => (await _secureStorage.read(key: 'sync_enabled')) == 'true';
 
@@ -175,6 +178,13 @@ class SyncService {
         label: 'Textes courts',
         load: () async => (await SnippetStorage().loadSnippets()).map((e) => e.toJson()).toList(),
         save: (items) => SnippetStorage().saveSnippets(items.map(Snippet.fromJson).toList()),
+        idOf: idOf,
+      ),
+      _SyncCollection(
+        type: 'notes',
+        label: 'Bloc-notes',
+        load: () async => (await NoteStorage().loadAll()).map((e) => e.toJson()).toList(),
+        save: (items) => NoteStorage().saveAll(items.map(Note.fromJson).toList()),
         idOf: idOf,
       ),
       if (includeAccounts)

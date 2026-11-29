@@ -18,7 +18,7 @@ class ShortcutsScreen extends StatelessWidget {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 820),
+        constraints: const BoxConstraints(maxWidth: 1400),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

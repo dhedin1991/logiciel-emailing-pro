@@ -317,7 +317,7 @@ class _SyncScreenState extends State<SyncScreen> {
   String? _syncSummary;
   DateTime? _lastSyncAt;
   bool _autoSync = true;
-  bool _syncAccounts = false;
+  bool _syncAccounts = true;
 
   Future<void> _syncNow() async {
     setState(() {
@@ -522,8 +522,9 @@ class _SyncScreenState extends State<SyncScreen> {
             Text('Synchronisation Windows ↔ Android', style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 8),
             Text(
-              'Synchronise contacts, modèles et signatures entre vos appareils. '
-              'Les comptes e-mail connectés ne sont jamais synchronisés : reconnectez Gmail séparément sur chaque appareil.',
+              'Synchronise contacts, modèles, signatures, bloc-notes et comptes d\'envoi entre vos appareils. '
+              'Les comptes d\'envoi sont chiffrés avant de quitter l\'appareil et se synchronisent par défaut : '
+              'vous ne les perdez plus et vous n\'avez plus à les ajouter deux fois.',
               style: TextStyle(color: Colors.grey.shade700),
             ),
             const SizedBox(height: 16),

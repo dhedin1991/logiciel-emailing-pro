@@ -11,7 +11,7 @@ class FormatSettingsScreen extends StatelessWidget {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 820),
+        constraints: const BoxConstraints(maxWidth: 1400),
         child: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../widgets/settings_card.dart';
 import '../services/app_fonts.dart';
 import '../services/app_dirs.dart';
 import '../services/theme_service.dart';
@@ -49,35 +50,39 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
         return Padding(
           padding: const EdgeInsets.all(24),
           child: SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Apparence', style: Theme.of(context).textTheme.headlineSmall),
-                  const SizedBox(height: 8),
-                  Text(
-                    "Choisissez la palette de couleurs et le mode d'affichage du logiciel.",
-                    style: TextStyle(color: Colors.grey.shade600),
-                  ),
-                  const SizedBox(height: 28),
-                  Text('Organisation des sections', style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 4),
-                  Text('Onglets alignés comme un navigateur, fenêtres flottantes, colonnes ou mosaïque (Windows).',
-                      style: TextStyle(color: Colors.grey.shade600, fontSize: 12.5)),
-                  const SizedBox(height: 10),
-                  SegmentedButton<AppLayoutMode>(
-                    showSelectedIcon: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text("Choisissez l'aspect du logiciel : couleurs, taille, police et logo. Tout s'applique immédiatement.",
+                    style: TextStyle(color: Colors.grey.shade600)),
+                const SizedBox(height: 16),
+                CardGrid(children: [
+                  SettingsCard(title: 'AFFICHAGE', icon: Icons.tune, children: [
+                  Text('Mode d\'affichage', style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 12),
+                  SegmentedButton<AppBrightnessMode>(
                     segments: const [
-                      ButtonSegment(value: AppLayoutMode.tabs, label: Text('Onglets'), icon: Icon(Icons.tab)),
-                      ButtonSegment(value: AppLayoutMode.floating, label: Text('Flottantes'), icon: Icon(Icons.filter_none)),
-                      ButtonSegment(value: AppLayoutMode.columns, label: Text('Colonnes'), icon: Icon(Icons.view_column_outlined)),
-                      ButtonSegment(value: AppLayoutMode.mosaic, label: Text('Mosaïque'), icon: Icon(Icons.grid_view_outlined)),
+                      ButtonSegment(
+                        value: AppBrightnessMode.system,
+                        label: Text('Système'),
+                        icon: Icon(Icons.brightness_auto_outlined),
+                      ),
+                      ButtonSegment(
+                        value: AppBrightnessMode.light,
+                        label: Text('Clair'),
+                        icon: Icon(Icons.light_mode_outlined),
+                      ),
+                      ButtonSegment(
+                        value: AppBrightnessMode.dark,
+                        label: Text('Sombre'),
+                        icon: Icon(Icons.dark_mode_outlined),
+                      ),
                     ],
-                    selected: {theme.layoutMode},
-                    onSelectionChanged: (v) => theme.setLayoutMode(v.first),
+                    selected: {theme.mode},
+                    onSelectionChanged: (selection) => theme.setMode(selection.first),
                   ),
-                  const SizedBox(height: 24),
+                  
+                  const SizedBox(height: 18),
                   Text('Densité', style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 10),
                   SegmentedButton<AppDensity>(
@@ -90,7 +95,8 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                     selected: {theme.density},
                     onSelectionChanged: (v) => theme.setDensity(v.first),
                   ),
-                  const SizedBox(height: 24),
+                  
+                  const SizedBox(height: 18),
                   Text('Zoom : ${(theme.zoom * 100).round()} %', style: Theme.of(context).textTheme.titleMedium),
                   Slider(
                     value: theme.zoom,
@@ -100,7 +106,27 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                     label: '${(theme.zoom * 100).round()} %',
                     onChanged: (v) => theme.setZoom(v),
                   ),
-                  const SizedBox(height: 16),
+                  
+                  const SizedBox(height: 18),
+                  Text('Organisation des sections', style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 4),
+                  Text('Onglets alignés comme un navigateur, fenêtres flottantes, colonnes ou mosaïque (Windows).',
+                      style: TextStyle(color: Colors.grey.shade600, fontSize: 12.5)),
+                  const SizedBox(height: 10),
+                  SingleChildScrollView(scrollDirection: Axis.horizontal, child: SegmentedButton<AppLayoutMode>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: AppLayoutMode.tabs, label: Text('Onglets'), icon: Icon(Icons.tab)),
+                      ButtonSegment(value: AppLayoutMode.floating, label: Text('Flottantes'), icon: Icon(Icons.filter_none)),
+                      ButtonSegment(value: AppLayoutMode.columns, label: Text('Colonnes'), icon: Icon(Icons.view_column_outlined)),
+                      ButtonSegment(value: AppLayoutMode.mosaic, label: Text('Mosaïque'), icon: Icon(Icons.grid_view_outlined)),
+                    ],
+                    selected: {theme.layoutMode},
+                    onSelectionChanged: (v) => theme.setLayoutMode(v.first),
+                  )),
+                  
+                  ]),
+                  SettingsCard(title: 'POLICE', icon: Icons.text_fields, children: [
                   Text('Police de l\'application', style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 4),
                   Text('S\'applique partout, tout de suite. La signature de vos e-mails n\'est jamais modifiée.',
@@ -125,7 +151,9 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                     child: Text('Bonjour, ceci est un aperçu de la police choisie. 0123456789',
                         style: Theme.of(context).textTheme.bodyLarge),
                   ),
-                  const SizedBox(height: 16),
+                  
+                  ]),
+                  SettingsCard(title: 'MISE EN FORME DES MESSAGES', icon: Icons.format_bold, children: [
                   if (Platform.isWindows) ...[
                     Text('Page de rédaction', style: Theme.of(context).textTheme.titleMedium),
                     const SizedBox(height: 8),
@@ -142,31 +170,9 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                   Text('Mise en forme des messages', style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 10),
                   const FormatOptions(),
-                  const SizedBox(height: 24),
-                  Text('Mode d\'affichage', style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 12),
-                  SegmentedButton<AppBrightnessMode>(
-                    segments: const [
-                      ButtonSegment(
-                        value: AppBrightnessMode.system,
-                        label: Text('Système'),
-                        icon: Icon(Icons.brightness_auto_outlined),
-                      ),
-                      ButtonSegment(
-                        value: AppBrightnessMode.light,
-                        label: Text('Clair'),
-                        icon: Icon(Icons.light_mode_outlined),
-                      ),
-                      ButtonSegment(
-                        value: AppBrightnessMode.dark,
-                        label: Text('Sombre'),
-                        icon: Icon(Icons.dark_mode_outlined),
-                      ),
-                    ],
-                    selected: {theme.mode},
-                    onSelectionChanged: (selection) => theme.setMode(selection.first),
-                  ),
-                  const SizedBox(height: 32),
+                  
+                  ]),
+                  SettingsCard(title: 'PALETTE DE COULEURS', icon: Icons.palette_outlined, children: [
                   Text('Palette de couleurs', style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 4),
                   Text(
@@ -194,7 +200,9 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                       );
                     },
                   ),
-                  const SizedBox(height: 32),
+                  
+                  ]),
+                  SettingsCard(title: 'LOGO DE L\'APPLICATION', icon: Icons.image_outlined, children: [
                   Text('Logo de l\'application', style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 4),
                   Text(
@@ -216,7 +224,8 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                         ),
                     ],
                   ),
-                  const SizedBox(height: 28),
+                  
+                  const SizedBox(height: 18),
                   Text('Logo personnalisé', style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 4),
                   Text(
@@ -253,8 +262,9 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                       ],
                     ],
                   ),
-                ],
-              ),
+                  ]),
+                ]),
+              ],
             ),
           ),
         );
