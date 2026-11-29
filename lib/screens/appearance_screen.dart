@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../services/app_fonts.dart';
 import '../services/app_dirs.dart';
 import '../services/theme_service.dart';
 import '../widgets/app_logo.dart';
@@ -100,6 +101,44 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                     onChanged: (v) => theme.setZoom(v),
                   ),
                   const SizedBox(height: 16),
+                  Text('Police de l\'application', style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 4),
+                  Text('S\'applique partout, tout de suite. La signature de vos e-mails n\'est jamais modifiée.',
+                      style: Theme.of(context).textTheme.bodySmall),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final f in AppFonts.choices)
+                      ChoiceChip(
+                        selected: theme.fontId == f.id,
+                        onSelected: (_) => theme.setFontId(f.id),
+                        label: Text(f.label, style: f.isInter ? null : TextStyle(fontFamily: f.family)),
+                      ),
+                  ]),
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text('Bonjour, ceci est un aperçu de la police choisie. 0123456789',
+                        style: Theme.of(context).textTheme.bodyLarge),
+                  ),
+                  const SizedBox(height: 16),
+                  if (Platform.isWindows) ...[
+                    Text('Page de rédaction', style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 8),
+                    SegmentedButton<bool>(
+                      segments: const [
+                        ButtonSegment(value: true, label: Text('Deux colonnes'), icon: Icon(Icons.view_column_outlined)),
+                        ButtonSegment(value: false, label: Text('Une colonne'), icon: Icon(Icons.view_agenda_outlined)),
+                      ],
+                      selected: {theme.composeColumns},
+                      onSelectionChanged: (v) => theme.setComposeColumns(v.first),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   Text('Mise en forme des messages', style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 10),
                   const FormatOptions(),

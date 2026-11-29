@@ -1,3 +1,4 @@
+import 'app_fonts.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -57,6 +58,8 @@ class ThemeService extends ChangeNotifier {
   AppBrightnessMode _mode = AppBrightnessMode.system;
   String? _customLogoPath;
   String _appLogoId = 'e';
+  String _fontId = AppFonts.defaultId;
+  bool _composeColumns = true; // page Rédaction : deux colonnes par défaut (Windows)
   bool _loaded = false;
   AppDensity _density = AppDensity.compact;
   double _zoom = 1.0;
@@ -73,6 +76,8 @@ class ThemeService extends ChangeNotifier {
   AppBrightnessMode get mode => _mode;
   String? get customLogoPath => _customLogoPath;
   String get appLogoId => _appLogoId;
+  String get fontId => _fontId;
+  bool get composeColumns => _composeColumns;
 
   AppThemePreset get preset =>
       appThemePresets.firstWhere((p) => p.id == _presetId, orElse: () => appThemePresets.first);
@@ -117,6 +122,9 @@ class ThemeService extends ChangeNotifier {
           orElse: () => AppBrightnessMode.system,
         );
         _customLogoPath = data['customLogoPath'] as String?;
+        if (data['composeColumns'] is bool) _composeColumns = data['composeColumns'] as bool;
+        final fontId = data['fontId'];
+        if (fontId is String && AppFonts.isValid(fontId)) _fontId = fontId;
         final logoId = data['appLogoId'];
         if (logoId is String && 'abcdef'.contains(logoId) && logoId.length == 1) _appLogoId = logoId;
         _density = AppDensity.values.firstWhere(
@@ -149,6 +157,8 @@ class ThemeService extends ChangeNotifier {
         'mode': _mode.name,
         'customLogoPath': _customLogoPath,
         'appLogoId': _appLogoId,
+        'fontId': _fontId,
+        'composeColumns': _composeColumns,
       }));
     } catch (_) {
       // Non bloquant : le choix reste actif pour la session en cours.
@@ -205,6 +215,22 @@ class ThemeService extends ChangeNotifier {
     if (id.length != 1 || !'abcdef'.contains(id)) return;
     _appLogoId = id;
     _customLogoPath = null;
+    notifyListeners();
+    await _save();
+  }
+
+  /// Choisit la police de toute l'application.
+  Future<void> setFontId(String id) async {
+    if (!AppFonts.isValid(id) || id == _fontId) return;
+    _fontId = id;
+    notifyListeners();
+    await _save();
+  }
+
+  /// Page Rédaction sous Windows : true = deux colonnes (défaut), false = une seule.
+  Future<void> setComposeColumns(bool v) async {
+    if (v == _composeColumns) return;
+    _composeColumns = v;
     notifyListeners();
     await _save();
   }

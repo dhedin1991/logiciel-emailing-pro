@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'widgets/inactivity_lock.dart';
+import 'services/app_fonts.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart' show FlutterQuillLocalizations;
 import 'package:google_fonts/google_fonts.dart';
@@ -129,7 +130,7 @@ Color _onColor(Color c) =>
 
 /// Construit le thème complet : palette, densité et (facultatif) couleur d'accent
 /// propre à une section.
-ThemeData buildAppTheme(Brightness brightness, AppThemePreset preset, AppDensity density, {Color? accent}) {
+ThemeData buildAppTheme(Brightness brightness, AppThemePreset preset, AppDensity density, {Color? accent, String fontId = AppFonts.defaultId}) {
   var scheme = _schemeFor(preset, brightness);
   if (accent != null) {
     final isDark = scheme.brightness == Brightness.dark;
@@ -149,7 +150,10 @@ ThemeData buildAppTheme(Brightness brightness, AppThemePreset preset, AppDensity
       ? const VisualDensity(horizontal: -3, vertical: -3)
       : (density == AppDensity.compact ? VisualDensity.compact : VisualDensity.standard);
   final pageBg = isDark ? scheme.surface : scheme.surfaceContainerLowest;
-  final textTheme = GoogleFonts.interTextTheme(base.textTheme);
+  final font = AppFonts.byId(fontId);
+  final textTheme = font.isInter
+      ? GoogleFonts.interTextTheme(base.textTheme)
+      : base.textTheme.apply(fontFamily: font.family);
   return base.copyWith(
     textTheme: textTheme,
     visualDensity: visual,
@@ -161,7 +165,7 @@ ThemeData buildAppTheme(Brightness brightness, AppThemePreset preset, AppDensity
       elevation: 0,
       scrolledUnderElevation: 1,
       centerTitle: false,
-      titleTextStyle: GoogleFonts.inter(
+      titleTextStyle: (font.isInter ? GoogleFonts.inter() : TextStyle(fontFamily: font.family)).copyWith(
         fontSize: 20,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.2,
@@ -271,8 +275,8 @@ class _EmailingProAppState extends State<EmailingProApp> {
         return MaterialApp(
           title: 'Emailing Pro',
           debugShowCheckedModeBanner: false,
-          theme: buildAppTheme(Brightness.light, svc.preset, svc.density),
-          darkTheme: buildAppTheme(Brightness.dark, svc.preset, svc.density),
+          theme: buildAppTheme(Brightness.light, svc.preset, svc.density, fontId: svc.fontId),
+          darkTheme: buildAppTheme(Brightness.dark, svc.preset, svc.density, fontId: svc.fontId),
           builder: (context, child) => ZoomScope(zoom: svc.zoom, child: child ?? const SizedBox.shrink()),
           themeMode: ThemeService.instance.themeMode,
           locale: const Locale('fr'),
@@ -751,7 +755,7 @@ class _SectionFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final svc = ThemeService.instance;
-    final base = buildAppTheme(Theme.of(context).brightness, svc.preset, svc.density);
+    final base = buildAppTheme(Theme.of(context).brightness, svc.preset, svc.density, fontId: svc.fontId);
     const v = 0; // pages uniformes : même bandeau pour toutes les sections
     final radius = BorderRadius.circular(_radii[v % _radii.length]);
     final themed = base.copyWith(

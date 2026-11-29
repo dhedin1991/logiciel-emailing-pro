@@ -16,6 +16,7 @@ import '../widgets/daily_send_counter.dart';
 import '../services/campaign_recovery_service.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../services/theme_service.dart';
 import '../services/biometric_service.dart';
 import '../services/net_utils.dart';
 import 'package:uuid/uuid.dart';
@@ -1326,6 +1327,51 @@ class _ComposeScreenState extends State<ComposeScreen> {
     super.dispose();
   }
 
+  /// Android : barre du bas toujours visible (Test, Brouillon, Charger, Envoyer).
+  Widget _buildMobileActionBar(ColorScheme cs) {
+    final label = _sending
+        ? (_scheduledFor != null ? 'Programmation…' : 'Envoi en cours…')
+        : (_bulkMode ? 'Envoyer à tous' : (_scheduledFor != null ? 'Programmer l\'envoi' : 'Envoyer'));
+    return Material(
+      color: cs.surface,
+      elevation: 6,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(onPressed: _sending ? null : _sendTestToSelf, child: const Text('Test')),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(child: OutlinedButton(onPressed: _saveDraft, child: const Text('Brouillon'))),
+                  const SizedBox(width: 8),
+                  Expanded(child: OutlinedButton(onPressed: _openDrafts, child: const Text('Charger'))),
+                ],
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: FilledButton.icon(
+                  onPressed: _sending ? null : _showPreviewThenSend,
+                  icon: _sending
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : const Icon(Icons.send),
+                  label: Text(label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
@@ -1353,6 +1399,15 @@ class _ComposeScreenState extends State<ComposeScreen> {
                   child: Text(_bulkMode ? 'Envoi en masse' : 'Nouveau message',
                       style: Theme.of(context).textTheme.headlineSmall),
                 ),
+                if (wide)
+                  IconButton(
+                    tooltip: ThemeService.instance.composeColumns ? 'Passer en une seule colonne' : 'Passer en deux colonnes',
+                    icon: Icon(ThemeService.instance.composeColumns ? Icons.view_agenda_outlined : Icons.view_column_outlined),
+                    onPressed: () {
+                      ThemeService.instance.setComposeColumns(!ThemeService.instance.composeColumns);
+                      setState(() {});
+                    },
+                  ),
                 const Text('Envoi à plusieurs destinataires'),
                 Switch(
                   value: _bulkMode,
@@ -1384,7 +1439,9 @@ class _ComposeScreenState extends State<ComposeScreen> {
             ),
             if (_selectedAccount != null)
               DailySendCounter(account: _selectedAccount!, refreshTick: _counterTick),
-            const SizedBox(height: 12),
+    ];
+    final recipW = <Widget>[
+            const SizedBox(height: 4),
             if (_bulkMode) ...[
               InfoNotice(
                 title: 'Conseils pour un envoi en masse fiable',
@@ -1610,7 +1667,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
             if (_rich)
               RichBodyEditor(
                 controller: _quill,
-                height: (MediaQuery.of(context).size.height * 0.42).clamp(300.0, 640.0),
+                height: (MediaQuery.of(context).size.height * (_rich ? 0.58 : 0.50)).clamp(340.0, 960.0),
                 bold: SendSettings.instance.boldBody,
               )
             else
@@ -1712,6 +1769,8 @@ class _ComposeScreenState extends State<ComposeScreen> {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Text(_statusMessage!, style: TextStyle(color: _statusIsError ? Colors.red : Colors.green)),
               ),
+    ];
+    final actButtonsW = <Widget>[
             Row(
               children: [
                 Expanded(
@@ -1780,47 +1839,54 @@ class _ComposeScreenState extends State<ComposeScreen> {
             ],
           ),
         );
-    final sendCard = card(_bulkMode ? 'EXPÉDITEUR ET DESTINATAIRES' : 'EXPÉDITEUR ET DESTINATAIRE', Icons.alternate_email, sendW);
+    final senderCard = card('EXPÉDITEUR', Icons.alternate_email, sendW);
+    final recipCard = card(_bulkMode ? 'DESTINATAIRES' : 'DESTINATAIRE', Icons.people_alt_outlined, recipW);
     final msgCard = card('MESSAGE', Icons.edit_note, msgW);
     final optCard = card('PIÈCES JOINTES ET PROGRAMMATION', Icons.attach_file, optW);
+    final twoCols = wide && ThemeService.instance.composeColumns;
 
     final scrollView = SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      // Windows : cadre large (jusqu'à 1100 px) et centré. Android : inchangé (700 px).
+      padding: EdgeInsets.all(_rich ? 24 : 14),
+      // Windows : cadre large et centré. Android : pleine largeur.
       child: Align(
         alignment: _rich ? Alignment.topCenter : Alignment.topLeft,
         child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: wide ? 1500 : (_rich ? 1100 : 700)),
+        constraints: BoxConstraints(maxWidth: twoCols ? 1700 : (_rich ? 1100 : 700)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ...headerW,
-            if (wide)
+            if (twoCols)
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // Grande colonne : destinataires puis message (l'éditeur le plus grand possible).
                   Expanded(
-                    flex: 4,
+                    flex: 7,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [sendCard, if (!_bulkMode) optCard],
+                      children: [recipCard, msgCard],
                     ),
                   ),
                   const SizedBox(width: 16),
-                  Expanded(
-                    flex: 6,
+                  // Colonne de droite : expéditeur, options, puis les boutons d'envoi.
+                  SizedBox(
+                    width: 390,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [msgCard, ...actW],
+                      children: [senderCard, if (!_bulkMode) optCard, ...actW, ...actButtonsW],
                     ),
                   ),
                 ],
               )
             else ...[
-              sendCard,
+              senderCard,
+              recipCard,
               msgCard,
               if (!_bulkMode) optCard,
               ...actW,
+              // Sur Android, les boutons d'envoi sont dans la barre du bas.
+              if (_rich) ...actButtonsW,
             ],
           ],
         ),
@@ -1828,7 +1894,15 @@ class _ComposeScreenState extends State<ComposeScreen> {
       ),
     );
 
-    if (!_rich) return scrollView;
+    if (!_rich) {
+      return Column(
+        children: [
+          Expanded(child: scrollView),
+          _buildMobileActionBar(cs),
+        ],
+      );
+    }
+
 
     // Raccourcis clavier Windows (Ctrl+B/I/U/K/Z/Y/A/C/X/V sont gérés par l'éditeur).
     return CallbackShortcuts(
