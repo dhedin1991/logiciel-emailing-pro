@@ -12,6 +12,7 @@ import '../models/studio_doc.dart';
 import '../services/account_storage.dart';
 import '../services/biometric_service.dart';
 import '../services/campaign_launcher.dart';
+import '../services/campaign_recovery_service.dart' show CampaignState;
 import '../services/contact_list_storage.dart';
 import '../services/contact_storage.dart';
 import '../services/email_dispatch_service.dart';
