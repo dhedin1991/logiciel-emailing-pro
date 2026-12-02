@@ -8,6 +8,8 @@ import '../models/contact.dart';
 import '../models/contact_list.dart';
 import '../models/email_account.dart';
 import '../models/signature.dart';
+import '../models/studio_brand.dart';
+import '../models/studio_design.dart';
 import '../models/studio_doc.dart';
 import '../services/account_storage.dart';
 import '../services/biometric_service.dart';
@@ -47,6 +49,8 @@ class StudioScreen extends StatefulWidget {
 
 class _StudioScreenState extends State<StudioScreen> {
   final _storage = StudioStorage();
+  final _brandStorage = StudioBrandStorage();
+  StudioBrand _brand = StudioBrand();
   List<StudioDoc> _docs = [];
   bool _loading = true;
   String? _loadError;
@@ -76,9 +80,11 @@ class _StudioScreenState extends State<StudioScreen> {
   Future<void> _reload() async {
     try {
       final docs = await _storage.loadAll();
+      final brand = await _brandStorage.load();
       if (!mounted) return;
       setState(() {
         _docs = docs;
+        _brand = brand;
         _loading = false;
         _loadError = null;
       });
@@ -162,6 +168,13 @@ class _StudioScreenState extends State<StudioScreen> {
         _newBlock(StudioBlockType.button),
       ];
     }
+    final design = studioDesignByKey(_brand.designKey);
+    if (design != null) _applyDesign(doc, design);
+    if (_brand.accentColor != null) doc.accentColor = _brand.accentColor!;
+    if (!_brand.isEmpty) {
+      doc.brandHeader = true;
+      doc.brandFooter = true;
+    }
     await _storage.upsert(doc);
     if (!mounted) return;
     setState(() {
@@ -169,6 +182,13 @@ class _StudioScreenState extends State<StudioScreen> {
       _dirty = false;
       _showPreviewOnNarrow = false;
     });
+  }
+
+  void _applyDesign(StudioDoc doc, StudioDesign d) {
+    doc.designKey = d.key;
+    doc.accentColor = d.accent;
+    doc.backgroundColor = d.background;
+    doc.fontKey = d.fontKey;
   }
 
   Future<void> _duplicate(StudioDoc d) async {
@@ -185,16 +205,16 @@ class _StudioScreenState extends State<StudioScreen> {
 
   // ------------------------------------------------------------------ images
 
-  Future<void> _pickImage(StudioBlock block) async {
-    final doc = _doc!;
+  /// Choisit un fichier image, le réduit si besoin et le renvoie prêt à être intégré (null = annulé ou refusé).
+  Future<StudioImage?> _readImage({int maxKb = 1200}) async {
     try {
       final res = await FilePicker.platform.pickFiles(type: FileType.image, withData: true);
       final file = res?.files.firstOrNull;
-      if (file == null) return;
+      if (file == null) return null;
       final bytes = file.bytes;
       if (bytes == null) {
         if (mounted) showToast(context, 'Impossible de lire cette image.', error: true);
-        return;
+        return null;
       }
       final ext = (file.extension ?? '').toLowerCase();
       var mime = ext == 'jpg' || ext == 'jpeg'
@@ -210,28 +230,164 @@ class _StudioScreenState extends State<StudioScreen> {
         final small = await _shrink(bytes);
         if (small == null) {
           if (mounted) showToast(context, 'Cette image n\'a pas pu être réduite. Choisissez-en une plus légère.', error: true);
-          return;
+          return null;
         }
         data = small;
         mime = 'image/png';
         name = '${name.replaceAll(RegExp(r'\.[^.]+$'), '')}.png';
       }
-      if (data.length > 1200 * 1024) {
+      if (data.length > maxKb * 1024) {
         if (mounted) {
           showToast(context, 'Image trop lourde (${(data.length / 1048576).toStringAsFixed(1)} Mo après réduction). '
               'Choisissez une image plus simple ou plus petite.', error: true);
         }
-        return;
+        return null;
       }
-
-      final img = StudioImage(id: _newId(), name: name, mime: mime, b64: base64.encode(data));
-      final old = block.props['imageId'];
-      doc.images[img.id] = img;
-      block.props['imageId'] = img.id;
-      if (old != null) doc.images.remove(old);
-      _changed();
+      return StudioImage(id: _newId(), name: name, mime: mime, b64: base64.encode(data));
     } catch (e) {
       if (mounted) showToast(context, 'Image non ajoutée : $e', error: true);
+      return null;
+    }
+  }
+
+  Future<void> _pickImage(StudioBlock block) async {
+    final doc = _doc!;
+    final img = await _readImage();
+    if (img == null) return;
+    final old = block.props['imageId'];
+    doc.images[img.id] = img;
+    block.props['imageId'] = img.id;
+    if (old != null) doc.images.remove(old);
+    _changed();
+  }
+
+  // ------------------------------------------------------- identité visuelle
+
+  Future<void> _editBrand() async {
+    final draft = StudioBrand(
+      companyName: _brand.companyName,
+      website: _brand.website,
+      footerText: _brand.footerText,
+      logo: _brand.logo,
+      designKey: _brand.designKey,
+      accentColor: _brand.accentColor,
+    );
+    final name = TextEditingController(text: draft.companyName);
+    final site = TextEditingController(text: draft.website);
+    final foot = TextEditingController(text: draft.footerText);
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: const Text('Identité visuelle'),
+          content: SizedBox(
+            width: 460,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Saisie une seule fois, elle sert à tous vos courriers (en-tête et pied de page).', style: TextStyle(fontSize: 12)),
+                  const SizedBox(height: 12),
+                  TextField(controller: name, decoration: const InputDecoration(labelText: 'Nom de l\'entreprise', border: OutlineInputBorder(), isDense: true)),
+                  const SizedBox(height: 10),
+                  TextField(controller: site, keyboardType: TextInputType.url, decoration: const InputDecoration(labelText: 'Site web (https://…)', border: OutlineInputBorder(), isDense: true)),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: foot,
+                    minLines: 3,
+                    maxLines: 6,
+                    decoration: const InputDecoration(
+                        labelText: 'Pied de page (adresse, téléphone, mentions…)', helperText: 'Une information par ligne.', border: OutlineInputBorder(), isDense: true),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    if (draft.logo != null)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 12),
+                        child: Container(
+                          color: Colors.black12,
+                          padding: const EdgeInsets.all(4),
+                          child: Image.memory(base64.decode(draft.logo!.b64), height: 40),
+                        ),
+                      ),
+                    Wrap(spacing: 8, children: [
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final img = await _readImage(maxKb: 300);
+                          if (img != null) setD(() => draft.logo = img);
+                        },
+                        icon: const Icon(Icons.image_outlined),
+                        label: Text(draft.logo == null ? 'Choisir un logo' : 'Changer le logo'),
+                      ),
+                      if (draft.logo != null) TextButton(onPressed: () => setD(() => draft.logo = null), child: const Text('Retirer')),
+                    ]),
+                  ]),
+                  const SizedBox(height: 14),
+                  DropdownButtonFormField<String?>(
+                    initialValue: draft.designKey,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Design par défaut des nouveaux courriers', border: OutlineInputBorder(), isDense: true),
+                    items: [
+                      const DropdownMenuItem<String?>(value: null, child: Text('Aucun (réglages libres)')),
+                      for (final d in studioDesigns) DropdownMenuItem<String?>(value: d.key, child: Text(d.label)),
+                    ],
+                    onChanged: (v) => setD(() => draft.designKey = v),
+                  ),
+                  const SizedBox(height: 10),
+                  const Text('Couleur de marque (remplace celle du design)', style: TextStyle(fontSize: 12)),
+                  const SizedBox(height: 4),
+                  Wrap(spacing: 6, runSpacing: 6, children: [
+                    ChoiceChip(label: const Text('Celle du design'), selected: draft.accentColor == null, onSelected: (_) => setD(() => draft.accentColor = null)),
+                    for (final c in _accentChoices)
+                      InkWell(
+                        onTap: () => setD(() => draft.accentColor = c),
+                        borderRadius: BorderRadius.circular(16),
+                        child: Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: _c(c),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: draft.accentColor == c ? Theme.of(ctx).colorScheme.primary : Colors.black26, width: draft.accentColor == c ? 3 : 1),
+                          ),
+                        ),
+                      ),
+                  ]),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Enregistrer')),
+          ],
+        ),
+      ),
+    );
+    final result = StudioBrand(
+      companyName: name.text.trim(),
+      website: site.text.trim(),
+      footerText: foot.text.trim(),
+      logo: draft.logo,
+      designKey: draft.designKey,
+      accentColor: draft.accentColor,
+    );
+    name.dispose();
+    site.dispose();
+    foot.dispose();
+    if (saved != true) return;
+    if (result.website.isNotEmpty && !studioIsSafeUrl(result.website)) {
+      if (mounted) showToast(context, 'Le site web doit commencer par https:// : l\'identité n\'a pas été enregistrée.', error: true);
+      return;
+    }
+    try {
+      await _brandStorage.save(result);
+      if (!mounted) return;
+      setState(() => _brand = result);
+      showToast(context, 'Identité visuelle enregistrée.');
+    } catch (e) {
+      if (mounted) showToast(context, 'Enregistrement impossible : $e', error: true);
     }
   }
 
@@ -259,11 +415,11 @@ class _StudioScreenState extends State<StudioScreen> {
     final doc = _doc!;
     await _saveNow();
     if (!mounted) return;
-    await showDialog<void>(context: context, builder: (_) => _StudioSendDialog(doc: doc));
+    await showDialog<void>(context: context, builder: (_) => _StudioSendDialog(doc: doc, brand: _brand));
   }
 
   void _showHtml() {
-    final r = renderStudio(_doc!);
+    final r = renderStudio(_doc!, brand: _brand);
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -315,6 +471,7 @@ class _StudioScreenState extends State<StudioScreen> {
                 label: const Text('Courrier 100 % texte'),
               ),
               TextButton(onPressed: () => _createDoc('empty'), child: const Text('Page vide')),
+              OutlinedButton.icon(onPressed: _editBrand, icon: const Icon(Icons.badge_outlined), label: const Text('Identité visuelle')),
             ],
           ),
           const SizedBox(height: 12),
@@ -373,7 +530,7 @@ class _StudioScreenState extends State<StudioScreen> {
   Widget _buildEditor(BuildContext context, StudioDoc doc) {
     final width = MediaQuery.of(context).size.width;
     final wide = width >= 1000;
-    final render = renderStudio(doc);
+    final render = renderStudio(doc, brand: _brand);
 
     final header = Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
@@ -405,6 +562,7 @@ class _StudioScreenState extends State<StudioScreen> {
               selected: {_showPreviewOnNarrow},
               onSelectionChanged: (s) => setState(() => _showPreviewOnNarrow = s.first),
             ),
+          OutlinedButton.icon(onPressed: _editBrand, icon: const Icon(Icons.badge_outlined), label: const Text('Identité visuelle')),
           OutlinedButton.icon(onPressed: _showHtml, icon: const Icon(Icons.code), label: const Text('Code HTML')),
           FilledButton.icon(onPressed: _openSend, icon: const Icon(Icons.send), label: const Text('Envoyer…')),
         ],
@@ -483,6 +641,59 @@ class _StudioScreenState extends State<StudioScreen> {
             doc.preheader = v;
             _changed();
           },
+        ),
+        const SizedBox(height: 14),
+        const Text('Design', style: TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ChoiceChip(
+              label: const Text('Libre'),
+              selected: doc.designKey == null,
+              onSelected: (_) {
+                doc.designKey = null;
+                _changed();
+              },
+            ),
+            for (final d in studioDesigns)
+              Tooltip(
+                message: d.description,
+                child: ChoiceChip(
+                  avatar: CircleAvatar(backgroundColor: _c(d.accent), radius: 7),
+                  label: Text(d.label),
+                  selected: doc.designKey == d.key,
+                  onSelected: (_) {
+                    _applyDesign(doc, d);
+                    if (_brand.accentColor != null) doc.accentColor = _brand.accentColor!;
+                    _changed();
+                  },
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 16,
+          children: [
+            FilterChip(
+              label: const Text('En-tête (logo + nom)'),
+              selected: doc.brandHeader,
+              onSelected: (v) {
+                doc.brandHeader = v;
+                _changed();
+              },
+            ),
+            FilterChip(
+              label: const Text('Pied de page'),
+              selected: doc.brandFooter,
+              onSelected: (v) {
+                doc.brandFooter = v;
+                _changed();
+              },
+            ),
+          ],
         ),
         const SizedBox(height: 14),
         Wrap(
@@ -783,6 +994,8 @@ class _StudioScreenState extends State<StudioScreen> {
   // ------------------------------------------------------------------ aperçu
 
   Widget _buildPreviewPane(BuildContext context, StudioDoc doc) {
+    final design = studioDesignByKey(doc.designKey);
+    final useBrand = !_brand.isEmpty;
     final w = _device == 'phone' ? 360.0 : (_device == 'tablet' ? 520.0 : 640.0);
     return Container(
       color: _c(doc.backgroundColor),
@@ -808,13 +1021,20 @@ class _StudioScreenState extends State<StudioScreen> {
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: w),
                   child: Container(
-                    padding: const EdgeInsets.fromLTRB(24, 22, 24, 22),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+                    clipBehavior: Clip.antiAlias,
+                    padding: EdgeInsets.zero,
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(design?.cardRadius ?? 8)),
                     child: DefaultTextStyle(
-                      style: const TextStyle(color: Color(0xFF1F2937), fontSize: 16, height: 1.5),
+                      style: TextStyle(color: _c(design?.textColor ?? 0xFF1F2937), fontSize: 16, height: 1.5),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (doc.brandHeader && useBrand) _previewBrandHeader(doc, design),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(24, 22, 24, 22),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
                           if (doc.blocks.isEmpty)
                             const Padding(padding: EdgeInsets.all(20), child: Text('Le courrier est vide.', textAlign: TextAlign.center)),
                           for (final b in doc.blocks) _previewBlock(doc, b),
@@ -825,6 +1045,10 @@ class _StudioScreenState extends State<StudioScreen> {
                           const Text('Aperçu indicatif : le rendu exact dépend de la messagerie du destinataire. '
                               'Utilisez « Envoyer… » > test pour le voir pour de vrai.',
                               textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.black38)),
+                              ],
+                            ),
+                          ),
+                          if (doc.brandFooter && useBrand) _previewBrandFooter(),
                         ],
                       ),
                     ),
@@ -838,19 +1062,57 @@ class _StudioScreenState extends State<StudioScreen> {
     );
   }
 
+  Widget _previewBrandHeader(StudioDoc doc, StudioDesign? design) {
+    final band = design?.headerBand ?? false;
+    final bg = _c(design?.bandColor ?? doc.accentColor);
+    final fg = bg.computeLuminance() > 0.6 ? const Color(0xFF111827) : Colors.white;
+    final row = Row(children: [
+      if (_brand.logo != null) Image.memory(base64.decode(_brand.logo!.b64), height: 40),
+      if (_brand.logo != null && _brand.companyName.trim().isNotEmpty) const SizedBox(width: 12),
+      if (_brand.companyName.trim().isNotEmpty)
+        Flexible(
+          child: Text(_brand.companyName.trim(), style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: band ? fg : _c(doc.accentColor))),
+        ),
+    ]);
+    return Container(
+      color: band ? bg : null,
+      padding: band ? const EdgeInsets.symmetric(horizontal: 24, vertical: 18) : const EdgeInsets.fromLTRB(24, 22, 24, 0),
+      child: row,
+    );
+  }
+
+  Widget _previewBrandFooter() {
+    final lines = <String>[
+      if (_brand.companyName.trim().isNotEmpty) _brand.companyName.trim(),
+      ..._brand.footerText.split(RegExp(r'\r?\n')).map((l) => l.trim()).where((l) => l.isNotEmpty),
+      if (_brand.website.trim().isNotEmpty) _brand.website.trim(),
+    ];
+    return Container(
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 20),
+      decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFE5E7EB)))),
+      child: Text(lines.join('\n'), style: const TextStyle(fontSize: 12, height: 1.6, color: Color(0xFF6B7280))),
+    );
+  }
+
   TextAlign _ta(String v) => v == 'center' ? TextAlign.center : (v == 'right' ? TextAlign.right : TextAlign.left);
 
   Alignment _al(String v) => v == 'center' ? Alignment.center : (v == 'right' ? Alignment.centerRight : Alignment.centerLeft);
 
   Widget _previewBlock(StudioDoc doc, StudioBlock b) {
     final accent = _c(doc.accentColor);
+    final design = studioDesignByKey(doc.designKey);
     switch (b.type) {
       case StudioBlockType.title:
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Text(b.get('text'),
+          child: Text((design?.headingUpper ?? false) ? b.get('text').toUpperCase() : b.get('text'),
               textAlign: _ta(b.get('align')),
-              style: TextStyle(fontSize: b.get('size', 'h1') == 'h1' ? 26 : 20, fontWeight: FontWeight.bold, color: accent, height: 1.25)),
+              style: TextStyle(
+                  fontSize: b.get('size', 'h1') == 'h1' ? 26 : 20,
+                  fontWeight: FontWeight.bold,
+                  color: design?.headingColor != null ? _c(design!.headingColor!) : accent,
+                  letterSpacing: design?.headingSpacing ?? 0,
+                  height: 1.25)),
         );
       case StudioBlockType.text:
         return Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text(b.get('text'), textAlign: _ta(b.get('align'))));
@@ -858,7 +1120,7 @@ class _StudioScreenState extends State<StudioScreen> {
         return Container(
           margin: const EdgeInsets.symmetric(vertical: 10),
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-          decoration: BoxDecoration(color: const Color(0xFFF3F4F6), border: Border(left: BorderSide(color: accent, width: 4))),
+          decoration: BoxDecoration(color: _c(design?.calloutBg ?? 0xFFF3F4F6), border: Border(left: BorderSide(color: accent, width: 4))),
           child: Text(b.get('text'), style: const TextStyle(fontSize: 15)),
         );
       case StudioBlockType.button:
@@ -869,8 +1131,11 @@ class _StudioScreenState extends State<StudioScreen> {
             alignment: _al(b.get('align', 'center')),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 13),
-              decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(6)),
-              child: Text(b.get('label'), style: TextStyle(fontWeight: FontWeight.bold, color: lum > 0.5 ? const Color(0xFF111827) : Colors.white)),
+              decoration: (design?.buttonOutline ?? false)
+                  ? BoxDecoration(border: Border.all(color: accent, width: 2), borderRadius: BorderRadius.circular(design?.buttonRadius ?? 6))
+                  : BoxDecoration(color: accent, borderRadius: BorderRadius.circular(design?.buttonRadius ?? 6)),
+              child: Text(b.get('label'),
+                  style: TextStyle(fontWeight: FontWeight.bold, color: (design?.buttonOutline ?? false) ? accent : (lum > 0.5 ? const Color(0xFF111827) : Colors.white))),
             ),
           ),
         );
@@ -905,7 +1170,8 @@ class _StudioScreenState extends State<StudioScreen> {
 
 class _StudioSendDialog extends StatefulWidget {
   final StudioDoc doc;
-  const _StudioSendDialog({required this.doc});
+  final StudioBrand brand;
+  const _StudioSendDialog({required this.doc, required this.brand});
 
   @override
   State<_StudioSendDialog> createState() => _StudioSendDialogState();
@@ -1015,7 +1281,7 @@ class _StudioSendDialogState extends State<_StudioSendDialog> {
       _say('Choisissez d\'abord un compte expéditeur (Paramètres > Comptes).', error: true);
       return;
     }
-    final render = renderStudio(widget.doc);
+    final render = renderStudio(widget.doc, brand: widget.brand);
     final blocking = render.issues.where((i) => i.blocking).toList();
     if (blocking.isNotEmpty) {
       _say('Envoi impossible : ${blocking.map((i) => i.message).join(' ')}', error: true);
@@ -1159,7 +1425,7 @@ class _StudioSendDialogState extends State<_StudioSendDialog> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final render = renderStudio(widget.doc);
+    final render = renderStudio(widget.doc, brand: widget.brand);
     return AlertDialog(
       title: const Text('Envoyer ce courrier'),
       content: SizedBox(

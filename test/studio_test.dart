@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logiciel_emailing_pro/models/studio_brand.dart';
+import 'package:logiciel_emailing_pro/models/studio_design.dart';
 import 'package:logiciel_emailing_pro/models/studio_doc.dart';
 import 'package:logiciel_emailing_pro/services/mime_utils.dart';
 import 'package:logiciel_emailing_pro/services/signature_renderer.dart';
@@ -69,6 +71,66 @@ void main() {
       final copy = StudioDoc.fromJson(d.toJson());
       expect(copy.blocks.length, 3);
       expect(copy.blocks[1].get('text'), 'Salut {{nom}}\nà bientôt');
+    });
+
+    test('les 12 designs existent et produisent un HTML valide', () {
+      expect(studioDesigns.length, 12);
+      expect(studioDesigns.map((d) => d.key).toSet().length, 12);
+      for (final d in studioDesigns) {
+        final doc = _doc()
+          ..designKey = d.key
+          ..accentColor = d.accent
+          ..backgroundColor = d.background
+          ..fontKey = d.fontKey;
+        final r = renderStudio(doc);
+        expect(r.hasBlocking, isFalse, reason: d.key);
+        expect(r.html, contains('</html>'), reason: d.key);
+      }
+    });
+
+    test('design minimaliste : bouton à contour ; design technologique : titre en majuscules', () {
+      final mini = _doc()..designKey = 'minimaliste';
+      expect(renderStudio(mini).html, contains('border:2px solid'));
+      final tech = _doc()..designKey = 'technologique';
+      expect(renderStudio(tech).html, contains('TITRE &lt;B&gt;'));
+    });
+
+    test('identité visuelle : en-tête, pied de page et logo intégré', () {
+      final brand = StudioBrand(
+        companyName: 'Garage Test',
+        website: 'https://garage-test.fr',
+        footerText: '1 rue Exemple\nCotonou',
+        logo: const StudioImage(id: 'l', name: 'logo.png', mime: 'image/png', b64: 'AAAA'),
+      );
+      final doc = _doc()
+        ..brandHeader = true
+        ..brandFooter = true;
+      final r = renderStudio(doc, brand: brand);
+      expect(r.html, contains('Garage Test'));
+      expect(r.html, contains('1 rue Exemple'));
+      expect(r.html, contains('cid:studio-brand-logo'));
+      expect(r.inlineImages.any((m) => m['cid'] == 'studio-brand-logo'), isTrue);
+      expect(r.text, contains('Cotonou'));
+      // sans les bascules, rien n'est ajouté
+      final plain = renderStudio(_doc(), brand: brand);
+      expect(plain.html, isNot(contains('Garage Test')));
+      expect(plain.inlineImages, isEmpty);
+    });
+
+    test('identité vide : aucun en-tête, simple avertissement', () {
+      final doc = _doc()..brandHeader = true;
+      final r = renderStudio(doc, brand: StudioBrand());
+      expect(r.hasBlocking, isFalse);
+      expect(r.issues.any((i) => i.message.contains('identité')), isTrue);
+    });
+
+    test('le design et l\'identité se sauvegardent', () {
+      final d = StudioDoc.fromJson((_doc()..designKey = 'luxe'..brandHeader = true).toJson());
+      expect(d.designKey, 'luxe');
+      expect(d.brandHeader, isTrue);
+      final b = StudioBrand.fromJson(StudioBrand(companyName: 'X', designKey: 'nature', accentColor: 0xFF123456).toJson());
+      expect(b.companyName, 'X');
+      expect(b.accentColor, 0xFF123456);
     });
 
     test('MIME : les images intégrées passent dans multipart/related', () {

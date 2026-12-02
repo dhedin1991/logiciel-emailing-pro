@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import '../models/studio_brand.dart';
 import '../models/studio_doc.dart';
 import 'app_dirs.dart';
 
@@ -64,4 +65,30 @@ class StudioStorage {
         docs.removeWhere((d) => d.id == id);
         await _save(docs);
       });
+}
+
+/// Enregistrement local de l'identité visuelle permanente (logo, nom, pied de page…).
+class StudioBrandStorage {
+  Future<File> _file() async {
+    final dir = await getApplicationSupportDirectory();
+    if (!await dir.exists()) await dir.create(recursive: true);
+    return File('${dir.path}${Platform.pathSeparator}studio_brand.json');
+  }
+
+  Future<StudioBrand> load() async {
+    try {
+      final file = await _file();
+      if (!await file.exists()) return StudioBrand();
+      return StudioBrand.fromJson(jsonDecode(await file.readAsString()) as Map<String, dynamic>);
+    } catch (_) {
+      return StudioBrand();
+    }
+  }
+
+  Future<void> save(StudioBrand brand) async {
+    final file = await _file();
+    final tmp = File('${file.path}.tmp');
+    await tmp.writeAsString(jsonEncode(brand.toJson()), flush: true);
+    await tmp.rename(file.path);
+  }
 }

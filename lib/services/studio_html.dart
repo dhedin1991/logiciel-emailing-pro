@@ -1,3 +1,5 @@
+import '../models/studio_brand.dart';
+import '../models/studio_design.dart';
 import '../models/studio_doc.dart';
 import 'signature_renderer.dart' show studioMarker, studioSignatureSlot, escapeHtml;
 
@@ -45,9 +47,20 @@ String _align(String v) => (v == 'center' || v == 'right') ? v : 'left';
 
 /// Fabrique le HTML (compatible messageries : tableaux, styles en ligne, images « cid: »),
 /// la version texte brut, la liste des images à joindre et les remarques de contrôle qualité.
-StudioRender renderStudio(StudioDoc doc) {
+StudioRender renderStudio(StudioDoc doc, {StudioBrand? brand}) {
   final font = studioFonts[doc.fontKey] ?? studioFonts['Arial']!;
   final accent = _hex(doc.accentColor);
+  final design = studioDesignByKey(doc.designKey);
+  final headColor = design?.headingColor != null ? _hex(design!.headingColor!) : accent;
+  final textColor = _hex(design?.textColor ?? 0xFF1F2937);
+  final calloutBg = _hex(design?.calloutBg ?? 0xFFF3F4F6);
+  final btnRadius = (design?.buttonRadius ?? 6).round();
+  final btnOutline = design?.buttonOutline ?? false;
+  final cardRadius = (design?.cardRadius ?? 8).round();
+  final headUpper = design?.headingUpper ?? false;
+  final headSpacing = design?.headingSpacing ?? 0;
+  final bd = brand ?? StudioBrand();
+  final useBrand = !bd.isEmpty;
   final issues = <StudioIssue>[];
   final used = <String, StudioImage>{};
   final html = StringBuffer();
@@ -69,8 +82,9 @@ StudioRender renderStudio(StudioDoc doc) {
         final big = b.get('size', 'h1') == 'h1';
         html.write('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>'
             '<td align="${_align(b.get('align'))}" style="padding:12px 0 8px 0;font-family:$font;'
-            'font-size:${big ? 26 : 20}px;line-height:1.25;font-weight:bold;color:${b.get('color').isEmpty ? accent : b.get('color')};">'
-            '${_multiline(t)}</td></tr></table>');
+            'font-size:${big ? 26 : 20}px;line-height:1.25;font-weight:bold;color:${b.get('color').isEmpty ? headColor : b.get('color')};'
+            '${headSpacing > 0 ? 'letter-spacing:${headSpacing}px;' : ''}">'
+            '${_multiline(headUpper ? t.toUpperCase() : t)}</td></tr></table>');
         text.write('${t.trim()}\n\n');
         break;
 
@@ -83,7 +97,7 @@ StudioRender renderStudio(StudioDoc doc) {
         textChars += t.length;
         html.write('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>'
             '<td align="${_align(b.get('align'))}" style="padding:6px 0;font-family:$font;font-size:16px;'
-            'line-height:1.6;color:#1f2937;">${_multiline(t)}</td></tr></table>');
+            'line-height:1.6;color:$textColor;">${_multiline(t)}</td></tr></table>');
         text.write('${t.trim()}\n\n');
         break;
 
@@ -95,7 +109,7 @@ StudioRender renderStudio(StudioDoc doc) {
         }
         textChars += t.length;
         html.write('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:10px 0;"><tr>'
-            '<td style="padding:14px 18px;background:#f3f4f6;border-left:4px solid $accent;font-family:$font;'
+            '<td style="padding:14px 18px;background:$calloutBg;border-left:4px solid $accent;font-family:$font;'
             'font-size:15px;line-height:1.55;color:#111827;">${_multiline(t)}</td></tr></table>');
         text.write('> ${t.trim().replaceAll(RegExp(r'\r?\n'), '\n> ')}\n\n');
         break;
@@ -116,9 +130,9 @@ StudioRender renderStudio(StudioDoc doc) {
         html.write('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>'
             '<td align="${_align(b.get('align', 'center'))}" style="padding:14px 0;">'
             '<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>'
-            '<td bgcolor="$bg" style="background:$bg;border-radius:6px;">'
+            '<td ${btnOutline ? '' : 'bgcolor="$bg" '}style="${btnOutline ? 'border:2px solid $bg;' : 'background:$bg;'}border-radius:${btnRadius}px;">'
             '<a href="${escapeHtml(url)}" target="_blank" style="display:inline-block;padding:13px 28px;font-family:$font;'
-            'font-size:16px;font-weight:bold;color:${_onColor(bgInt)};text-decoration:none;">${escapeHtml(lbl)}</a>'
+            'font-size:16px;font-weight:bold;color:${btnOutline ? bg : _onColor(bgInt)};text-decoration:none;">${escapeHtml(lbl)}</a>'
             '</td></tr></table></td></tr></table>');
         text.write('$lbl : $url\n\n');
         break;
@@ -193,19 +207,72 @@ StudioRender renderStudio(StudioDoc doc) {
     page.write('<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;">'
         '${escapeHtml(pre)}</div>');
   }
+  final showHeader = doc.brandHeader && useBrand;
+  final showFooter = doc.brandFooter && useBrand;
+  if ((doc.brandHeader || doc.brandFooter) && !useBrand) {
+    issues.add(const StudioIssue('L\'identité visuelle est vide : renseignez-la (bouton « Identité visuelle ») pour afficher l\'en-tête et le pied de page.'));
+  }
+
+  final brandName = useBrand ? bd.companyName.trim() : '';
+  final logo = useBrand ? bd.logo : null;
+  final band = design?.headerBand ?? false;
+  final bandBg = _hex(design?.bandColor ?? doc.accentColor);
+  final bandInt = design?.bandColor ?? doc.accentColor;
+
+  String headerRow() {
+    final cells = StringBuffer();
+    if (logo != null && logo.b64.isNotEmpty) {
+      cells.write('<td style="padding-right:${brandName.isEmpty ? 0 : 12}px;"><img src="cid:studio-brand-logo" alt="${escapeHtml(brandName)}" height="40" '
+          'style="display:block;height:40px;width:auto;border:0;"></td>');
+    }
+    if (brandName.isNotEmpty) {
+      cells.write('<td style="font-family:$font;font-size:18px;font-weight:bold;color:${band ? _onColor(bandInt) : accent};">${escapeHtml(brandName)}</td>');
+    }
+    final inner = '<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>$cells</tr></table>';
+    return band
+        ? '<tr><td bgcolor="$bandBg" style="background:$bandBg;padding:18px 32px;">$inner</td></tr>'
+        : '<tr><td style="padding:22px 32px 0 32px;">$inner</td></tr>';
+  }
+
+  String footerRow() {
+    final lines = <String>[
+      if (brandName.isNotEmpty) '<b>${escapeHtml(brandName)}</b>',
+      for (final l in bd.footerText.split(RegExp(r'\r?\n'))) if (l.trim().isNotEmpty) escapeHtml(l.trim()),
+      if (bd.website.trim().isNotEmpty)
+        studioIsSafeUrl(bd.website.trim())
+            ? '<a href="${escapeHtml(bd.website.trim())}" style="color:$accent;text-decoration:none;">${escapeHtml(bd.website.trim().replaceFirst(RegExp(r'^https?://', caseSensitive: false), ''))}</a>'
+            : escapeHtml(bd.website.trim()),
+    ];
+    return '<tr><td style="padding:16px 32px 22px 32px;border-top:1px solid #e5e7eb;font-family:$font;font-size:12px;line-height:1.6;color:#6b7280;">'
+        '${lines.join('<br>')}</td></tr>';
+  }
+
   page
     ..write('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${_hex(doc.backgroundColor)}">'
         '<tr><td align="center" style="padding:24px 12px;">'
         '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" '
-        'style="max-width:600px;background:#ffffff;border-radius:8px;"><tr><td style="padding:28px 32px 24px 32px;">')
+        'style="max-width:600px;background:#ffffff;border-radius:${cardRadius}px;">')
+    ..write(showHeader ? headerRow() : '')
+    ..write('<tr><td style="padding:28px 32px 24px 32px;">')
     ..write(html)
     ..write(studioSignatureSlot)
-    ..write('</td></tr></table></td></tr></table></body></html>');
+    ..write('</td></tr>')
+    ..write(showFooter ? footerRow() : '')
+    ..write('</table></td></tr></table></body></html>');
 
   final images = [
     for (final img in used.values)
       {'name': img.name, 'mime': img.mime, 'cid': 'studio-${img.id}', 'b64': img.b64},
+    if (showHeader && logo != null && logo.b64.isNotEmpty)
+      {'name': logo.name, 'mime': logo.mime, 'cid': 'studio-brand-logo', 'b64': logo.b64},
   ];
+  if (showFooter) {
+    text.write('\n${[
+      if (brandName.isNotEmpty) brandName,
+      ...bd.footerText.split(RegExp(r'\r?\n')).map((l) => l.trim()).where((l) => l.isNotEmpty),
+      if (bd.website.trim().isNotEmpty) bd.website.trim(),
+    ].join('\n')}\n');
+  }
 
   var plain = text.toString().trim();
   if (plain.isEmpty) plain = doc.subject.trim();

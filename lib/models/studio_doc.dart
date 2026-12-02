@@ -85,6 +85,13 @@ class StudioDoc {
   int accentColor;
   int backgroundColor;
   String fontKey;
+
+  /// Design choisi (voir studio_design.dart) ; null = personnalisé.
+  String? designKey;
+
+  /// Affiche l'en-tête (logo + nom) et le pied de page de l'identité visuelle.
+  bool brandHeader;
+  bool brandFooter;
   List<StudioBlock> blocks;
   Map<String, StudioImage> images;
   DateTime savedAt;
@@ -97,6 +104,9 @@ class StudioDoc {
     this.accentColor = 0xFF1D4ED8,
     this.backgroundColor = 0xFFF3F4F6,
     this.fontKey = 'Arial',
+    this.designKey,
+    this.brandHeader = false,
+    this.brandFooter = false,
     List<StudioBlock>? blocks,
     Map<String, StudioImage>? images,
     DateTime? savedAt,
@@ -112,6 +122,9 @@ class StudioDoc {
         'accentColor': accentColor,
         'backgroundColor': backgroundColor,
         'fontKey': fontKey,
+        'designKey': designKey,
+        'brandHeader': brandHeader,
+        'brandFooter': brandFooter,
         'blocks': blocks.map((b) => b.toJson()).toList(),
         'images': images.values.map((i) => i.toJson()).toList(),
         'savedAt': savedAt.toIso8601String(),
@@ -131,6 +144,9 @@ class StudioDoc {
       accentColor: (j['accentColor'] as int?) ?? 0xFF1D4ED8,
       backgroundColor: (j['backgroundColor'] as int?) ?? 0xFFF3F4F6,
       fontKey: studioFonts.containsKey(j['fontKey']) ? j['fontKey'] as String : 'Arial',
+      designKey: j['designKey'] as String?,
+      brandHeader: (j['brandHeader'] as bool?) ?? false,
+      brandFooter: (j['brandFooter'] as bool?) ?? false,
       blocks: (j['blocks'] as List<dynamic>? ?? []).map((b) => StudioBlock.fromJson(b as Map<String, dynamic>)).toList(),
       images: images,
       savedAt: DateTime.tryParse((j['savedAt'] as String?) ?? '') ?? DateTime.now(),
