@@ -1507,6 +1507,20 @@ class _StudioSendDialogState extends State<_StudioSendDialog> {
                           ),
                           const SizedBox(height: 8),
                           Text('${_recipients.length} destinataire(s) valide(s). Les contacts « Ne plus contacter » sont exclus.'),
+                          if (!SendSettings.instance.optOutFooter)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Icon(Icons.warning_amber_outlined, size: 16, color: Colors.orange.shade800),
+                                const SizedBox(width: 6),
+                                const Expanded(
+                                  child: Text(
+                                    'Aucune mention de désinscription n\'est ajoutée : activez-la dans Paramètres > Envoi pour les envois à plusieurs personnes.',
+                                    style: TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                              ]),
+                            ),
                         ],
                         if (render.issues.isNotEmpty) ...[
                           const SizedBox(height: 12),

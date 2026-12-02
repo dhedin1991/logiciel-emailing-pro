@@ -188,6 +188,40 @@ StudioRender renderStudio(StudioDoc doc, {StudioBrand? brand}) {
   if (upper.length > 8 && upper == upper.toUpperCase()) {
     issues.add(const StudioIssue('L\'objet est entièrement en majuscules : mauvais signe pour les filtres anti-spam.'));
   }
+  // --- Contrôle qualité renforcé (avertissements : ils n'empêchent jamais l'envoi) ---
+  final scanned = '${doc.subject}\n${text.toString()}'.toLowerCase();
+  const spamWords = [
+    'gratuit', 'gagnez', 'gagner de l\'argent', 'urgent', 'offre limitée', 'cliquez ici', '100%', 'sans engagement',
+    'félicitations', 'vous avez gagné', 'free', 'winner', 'click here', 'act now', 'viagra', 'crédit rapide',
+  ];
+  final foundSpam = [for (final w in spamWords) if (scanned.contains(w)) w];
+  if (foundSpam.isNotEmpty) {
+    issues.add(StudioIssue('Mots souvent jugés suspects par les filtres anti-spam : ${foundSpam.take(4).map((w) => '« $w »').join(', ')}.'));
+  }
+  if (RegExp(r'[!?]{3,}').hasMatch(doc.subject) || RegExp(r'[€\$]{2,}').hasMatch(doc.subject)) {
+    issues.add(const StudioIssue('L\'objet contient des signes répétés (!!!, ???, €€) : à éviter, les filtres anti-spam les repèrent.'));
+  }
+  for (final b in doc.blocks) {
+    if (b.type == StudioBlockType.button && b.get('url').trim().toLowerCase().startsWith('http://')) {
+      issues.add(StudioIssue('Le lien « ${b.get('url').trim()} » n\'est pas sécurisé (http) : préférez https://.'));
+    }
+  }
+  final known = {'nom', 'email', 'entreprise'};
+  final unknown = <String>{
+    for (final m in RegExp(r'\{\{\s*([^{}]+?)\s*\}\}').allMatches('${doc.subject}\n${text.toString()}'))
+      if (!known.contains(m.group(1)!.toLowerCase())) m.group(1)!,
+  };
+  if (unknown.isNotEmpty) {
+    issues.add(StudioIssue('Champs de personnalisation non standard : ${unknown.take(4).map((u) => '{{$u}}').join(', ')}. '
+        'Vérifiez qu\'ils existent dans « Champs perso », sinon ils resteront tels quels dans le message.'));
+  }
+  if (used.length >= 3 && textChars < 200) {
+    issues.add(const StudioIssue('Beaucoup d\'images pour très peu de texte : ajoutez du texte, c\'est mieux pour la réception.'));
+  }
+  if (textChars > 0 && textChars < 25 && !doc.blocks.any((b) => b.type == StudioBlockType.button)) {
+    issues.add(const StudioIssue('Le message est très court : un message trop bref est parfois pris pour un indésirable.'));
+  }
+
   final imageBytes = used.values.fold<int>(0, (s, i) => s + i.approxBytes);
   if (imageBytes > 2 * 1024 * 1024) {
     issues.add(StudioIssue(

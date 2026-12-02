@@ -152,6 +152,27 @@ void main() {
       expect(doc.blocks[1].get('text'), 'B');
     });
 
+    test('contrôle qualité : mots suspects, objet criard, lien http, champ inconnu', () {
+      final d = StudioDoc(id: 'q', subject: 'Offre GRATUITE !!!', blocks: [
+        StudioBlock(id: '1', type: StudioBlockType.text, props: {'text': 'Cliquez ici pour gagner, {{prenom}}, voici une offre assez longue pour le test.'}),
+        StudioBlock(id: '2', type: StudioBlockType.button, props: {'label': 'Aller', 'url': 'http://exemple.fr'}),
+      ]);
+      final r = renderStudio(d);
+      expect(r.hasBlocking, isFalse);
+      final all = r.issues.map((i) => i.message).join(' | ');
+      expect(all, contains('anti-spam'));
+      expect(all, contains('signes répétés'));
+      expect(all, contains('n\'est pas sécurisé'));
+      expect(all, contains('{{prenom}}'));
+    });
+
+    test('contrôle qualité : un bon courrier ne déclenche aucun avertissement', () {
+      final d = StudioDoc(id: 'ok', subject: 'Votre rendez-vous de jeudi', blocks: [
+        StudioBlock(id: '1', type: StudioBlockType.text, props: {'text': 'Bonjour {{nom}}, je vous confirme notre rendez-vous de jeudi à dix heures dans nos locaux.'}),
+      ]);
+      expect(renderStudio(d).issues, isEmpty);
+    });
+
     test('MIME : les images intégrées passent dans multipart/related', () {
       final msg = MimeUtils.buildMessage(
         from: 'a@b.fr',
