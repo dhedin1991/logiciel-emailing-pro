@@ -1,5 +1,11 @@
 import 'dart:convert';
 
+int _studioSeq = 0;
+
+/// Identifiant unique : l'heure seule ne suffit pas (l'horloge de Windows est trop lente pour distinguer
+/// des blocs créés au même instant), on y ajoute donc un compteur qui ne se répète jamais.
+String studioNewId() => '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-${(_studioSeq++).toRadixString(36)}';
+
 /// Types de blocs du Studio E-mail.
 enum StudioBlockType { title, text, image, button, callout, divider, spacer }
 
@@ -147,10 +153,19 @@ class StudioDoc {
       designKey: j['designKey'] as String?,
       brandHeader: (j['brandHeader'] as bool?) ?? false,
       brandFooter: (j['brandFooter'] as bool?) ?? false,
-      blocks: (j['blocks'] as List<dynamic>? ?? []).map((b) => StudioBlock.fromJson(b as Map<String, dynamic>)).toList(),
+      blocks: _uniqueBlocks((j['blocks'] as List<dynamic>? ?? []).map((b) => StudioBlock.fromJson(b as Map<String, dynamic>)).toList()),
       images: images,
       savedAt: DateTime.tryParse((j['savedAt'] as String?) ?? '') ?? DateTime.now(),
     );
+  }
+
+  /// Répare les courriers enregistrés par la 1.23.0 où plusieurs blocs partageaient le même identifiant.
+  static List<StudioBlock> _uniqueBlocks(List<StudioBlock> blocks) {
+    final seen = <String>{};
+    return [
+      for (final b in blocks)
+        seen.add(b.id) ? b : StudioBlock(id: studioNewId(), type: b.type, props: b.props),
+    ];
   }
 
   /// Copie profonde (pour l'annulation et la duplication).

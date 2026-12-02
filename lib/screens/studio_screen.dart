@@ -35,7 +35,7 @@ const _accentChoices = <int>[
 ];
 const _backgroundChoices = <int>[0xFFF3F4F6, 0xFFFFFFFF, 0xFFEFF6FF, 0xFFF0FDF4, 0xFFFFF7ED, 0xFFF5F3FF];
 
-String _newId() => DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+String _newId() => studioNewId();
 
 Color _c(int argb) => Color(argb);
 

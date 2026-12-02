@@ -133,6 +133,25 @@ void main() {
       expect(b.accentColor, 0xFF123456);
     });
 
+    test('les identifiants ne se répètent jamais, même créés au même instant', () {
+      final ids = {for (var i = 0; i < 5000; i++) studioNewId()};
+      expect(ids.length, 5000);
+    });
+
+    test('un ancien courrier avec des blocs au même identifiant est réparé à la lecture', () {
+      final json = {
+        'id': 'd',
+        'blocks': [
+          {'id': 'x', 'type': 'title', 'props': {'text': 'A'}},
+          {'id': 'x', 'type': 'text', 'props': {'text': 'B'}},
+          {'id': 'x', 'type': 'button', 'props': {'label': 'C', 'url': 'https://a.fr'}},
+        ],
+      };
+      final doc = StudioDoc.fromJson(json);
+      expect(doc.blocks.map((b) => b.id).toSet().length, 3);
+      expect(doc.blocks[1].get('text'), 'B');
+    });
+
     test('MIME : les images intégrées passent dans multipart/related', () {
       final msg = MimeUtils.buildMessage(
         from: 'a@b.fr',
