@@ -130,7 +130,20 @@ class ComposedBody {
 ///
 /// [bodyHtml] : corps mis en forme par l'éditeur riche (Windows) ; s'il est
 /// fourni, l'e-mail part en HTML + texte brut (multipart/alternative).
+/// Repère placé par le Studio E-mail dans son HTML : le message est déjà entièrement mis en page,
+/// on n'y ajoute ni cadre, ni gras imposé ; la signature (inchangée) est insérée à l'emplacement prévu.
+const studioMarker = '<!--studio-->';
+const studioSignatureSlot = '<!--studio-signature-->';
+
 ComposedBody composeBody(String body, Signature? signature, {String? bodyHtml}) {
+  if (bodyHtml != null && bodyHtml.contains(studioMarker)) {
+    final sigHtml = signature == null ? '' : signatureHtml(signature);
+    final html = bodyHtml.contains(studioSignatureSlot)
+        ? bodyHtml.replaceFirst(studioSignatureSlot, sigHtml)
+        : bodyHtml;
+    final text = signature == null ? body : '$body\n\n${signatureText(signature)}';
+    return ComposedBody(text, html);
+  }
   // Le message (pas la signature) est envoyé en gras tant que le réglage est actif.
   final bold = SendSettings.instance.boldBody;
   final cfg = SendSettings.instance;

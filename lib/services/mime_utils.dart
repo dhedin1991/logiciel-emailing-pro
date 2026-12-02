@@ -100,6 +100,7 @@ class MimeUtils {
     required String textBody,
     String? htmlBody,
     List<MimeAttachment> attachments = const [],
+    List<MimeAttachment> inlineImages = const [],
     Map<String, String> extraHeaders = const {},
   }) {
     final b = StringBuffer();
@@ -132,9 +133,28 @@ class MimeUtils {
         p.write('Content-Transfer-Encoding: base64\r\n\r\n');
         p.write(base64Lines(utf8.encode(textBody)));
         p.write('--$alt\r\n');
-        p.write('Content-Type: text/html; charset="UTF-8"\r\n');
-        p.write('Content-Transfer-Encoding: base64\r\n\r\n');
-        p.write(base64Lines(utf8.encode(htmlBody)));
+        if (inlineImages.isEmpty) {
+          p.write('Content-Type: text/html; charset="UTF-8"\r\n');
+          p.write('Content-Transfer-Encoding: base64\r\n\r\n');
+          p.write(base64Lines(utf8.encode(htmlBody)));
+        } else {
+          // Images intégrées : le HTML et ses images voyagent ensemble (multipart/related), référencées par cid:.
+          final rel = 'emailingpro-rel-$stamp';
+          p.write('Content-Type: multipart/related; boundary="$rel"\r\n\r\n');
+          p.write('--$rel\r\n');
+          p.write('Content-Type: text/html; charset="UTF-8"\r\n');
+          p.write('Content-Transfer-Encoding: base64\r\n\r\n');
+          p.write(base64Lines(utf8.encode(htmlBody)));
+          for (final img in inlineImages) {
+            p.write('--$rel\r\n');
+            p.write('Content-Type: ${img.mimeType}; name="${img.asciiName}"\r\n');
+            p.write('Content-Transfer-Encoding: base64\r\n');
+            p.write('Content-ID: <${img.contentId}>\r\n');
+            p.write('Content-Disposition: inline; filename="${img.asciiName}"\r\n\r\n');
+            p.write(img.base64Content);
+          }
+          p.write('--$rel--\r\n');
+        }
         p.write('--$alt--\r\n');
       }
       return p.toString();
@@ -202,7 +222,10 @@ class MimeAttachment {
   final String name;
   final String mimeType;
   final String base64Content;
-  MimeAttachment({required this.name, required this.mimeType, required this.base64Content});
+
+  /// Identifiant d'image intégrée (référencée dans le HTML par « cid:identifiant ») ; null = pièce jointe normale.
+  final String? contentId;
+  MimeAttachment({required this.name, required this.mimeType, required this.base64Content, this.contentId});
 
   String get asciiName =>
       name.replaceAll(RegExp(r'[^\x20-\x7E]'), '_').replaceAll('"', '');

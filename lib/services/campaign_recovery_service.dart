@@ -10,6 +10,9 @@ class CampaignState {
   final String subjectTemplate;
   final String bodyTemplate;
   final String? htmlBodyTemplate;
+
+  /// Images intégrées (Studio E-mail) : name, mime, cid, b64.
+  final List<Map<String, String>> inlineImages;
   final String? signatureId;
   final List<String> attachmentPaths;
   final int minDelayMs;
@@ -25,6 +28,7 @@ class CampaignState {
     required this.subjectTemplate,
     required this.bodyTemplate,
     required this.htmlBodyTemplate,
+    this.inlineImages = const [],
     required this.signatureId,
     required this.attachmentPaths,
     required this.minDelayMs,
@@ -41,6 +45,7 @@ class CampaignState {
         subjectTemplate: subjectTemplate,
         bodyTemplate: bodyTemplate,
         htmlBodyTemplate: htmlBodyTemplate,
+        inlineImages: inlineImages,
         signatureId: signatureId,
         attachmentPaths: attachmentPaths,
         minDelayMs: minDelayMs,
@@ -57,6 +62,7 @@ class CampaignState {
         'subjectTemplate': subjectTemplate,
         'bodyTemplate': bodyTemplate,
         'htmlBodyTemplate': htmlBodyTemplate,
+        'inlineImages': inlineImages,
         'signatureId': signatureId,
         'attachmentPaths': attachmentPaths,
         'minDelayMs': minDelayMs,
@@ -73,6 +79,9 @@ class CampaignState {
         subjectTemplate: j['subjectTemplate'] as String,
         bodyTemplate: j['bodyTemplate'] as String,
         htmlBodyTemplate: j['htmlBodyTemplate'] as String?,
+        inlineImages: (j['inlineImages'] as List<dynamic>? ?? [])
+            .map((e) => (e as Map).map((k, v) => MapEntry(k.toString(), v.toString())))
+            .toList(),
         signatureId: j['signatureId'] as String?,
         attachmentPaths: (j['attachmentPaths'] as List<dynamic>? ?? []).cast<String>(),
         minDelayMs: j['minDelayMs'] as int? ?? 1500,

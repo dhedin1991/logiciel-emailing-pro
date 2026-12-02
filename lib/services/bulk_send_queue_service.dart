@@ -20,6 +20,12 @@ import 'signature_renderer.dart';
 /// vérification -> journalisation -> passage au suivant). Ne remplace
 /// aucun service existant : EmailDispatchService reste le seul point
 /// d'envoi réel, ce module l'orchestre simplement un destinataire à la fois.
+/// Ajoute un pied de page à la fin du HTML ; dans un document complet (Studio E-mail), avant </body>.
+String _appendHtmlFooter(String html, String footer) {
+  final i = html.toLowerCase().lastIndexOf('</body>');
+  return i < 0 ? '$html$footer' : '${html.substring(0, i)}$footer${html.substring(i)}';
+}
+
 /// Message tel qu'il part réellement (signature + pied de page de désinscription).
 /// Partagé avec l'aperçu pour que la vérification des doublons voie exactement le même texte.
 ComposedBody composeFinalBody(String personalizedBody, Signature? signature, String? personalizedHtml) {
@@ -30,7 +36,8 @@ ComposedBody composeFinalBody(String personalizedBody, Signature? signature, Str
           '${baseComposed.text}\n\n--\n${optOut.optOutText}',
           baseComposed.html == null
               ? null
-              : '${baseComposed.html}<p style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6b7280;">${escapeHtml(optOut.optOutText)}</p>',
+              : _appendHtmlFooter(baseComposed.html!,
+                  '<p style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6b7280;">${escapeHtml(optOut.optOutText)}</p>'),
         )
       : baseComposed;
 }
@@ -96,6 +103,7 @@ class BulkSendQueueService extends ChangeNotifier {
   String Function(String template, QueueEmailItem item)? _lastPersonalize;
   List<String>? _lastAttachmentPaths;
   String? _lastHtmlBodyTemplate;
+  List<MimeAttachment> _lastInlineImages = const [];
   String Function(String template, QueueEmailItem item)? _lastPersonalizeHtml;
 
   // Rafraîchissement d'écran limité : au plus ~5 fois par seconde, au lieu
@@ -155,12 +163,14 @@ class BulkSendQueueService extends ChangeNotifier {
     required String Function(String template, QueueEmailItem item) personalize,
     required List<String> attachmentPaths,
     String? htmlBodyTemplate,
+    List<MimeAttachment> inlineImages = const [],
     String Function(String template, QueueEmailItem item)? personalizeHtml,
     Future<void> Function(List<QueueEmailItem> items)? onProgress,
     String? messageId,
   }) async {
     if (messageId != null) archiveMessageId = messageId;
     _lastHtmlBodyTemplate = htmlBodyTemplate;
+    _lastInlineImages = inlineImages;
     _lastPersonalizeHtml = personalizeHtml;
     _lastAccount = account;
     _lastSubjectTemplate = subjectTemplate;
@@ -268,6 +278,7 @@ class BulkSendQueueService extends ChangeNotifier {
             htmlBody: composed.html,
             attachmentPaths: attachmentPaths,
             preloadedAttachments: preloaded,
+            inlineImages: inlineImages,
             smtpConnection: _smtpConnection,
             // Lien « se désinscrire » natif des messageries (améliore la délivrabilité) :
             // la demande arrive par e-mail sur le compte expéditeur.
@@ -426,6 +437,7 @@ class BulkSendQueueService extends ChangeNotifier {
       personalize: _lastPersonalize!,
       attachmentPaths: _lastAttachmentPaths!,
       htmlBodyTemplate: _lastHtmlBodyTemplate,
+      inlineImages: _lastInlineImages,
       personalizeHtml: _lastPersonalizeHtml,
     );
   }

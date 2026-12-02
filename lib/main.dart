@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'widgets/inactivity_lock.dart';
 import 'screens/notes_screen.dart';
+import 'screens/studio_screen.dart';
 import 'services/app_fonts.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart' show FlutterQuillLocalizations;
@@ -433,6 +434,7 @@ class _HomeShellState extends State<HomeShell> {
     _Section('Rappels', Icons.event_note_outlined, Icons.event_note, Color(0xFF26C6A0), 'Notes et dates clés'),
     _Section('Champs perso', Icons.tune, Icons.tune, Color(0xFF9C6BFF), 'Vos propres champs pour personnaliser les messages'),
     _Section('Bloc-notes', Icons.sticky_note_2_outlined, Icons.sticky_note_2, Color(0xFFFFB300), 'Vos notes libres, enregistrées automatiquement'),
+    _Section('Studio E-mail', Icons.auto_awesome_mosaic_outlined, Icons.auto_awesome_mosaic, Color(0xFF7C4DFF), 'Créer de beaux courriers avec des blocs'),
   ];
 
   static const int _trashIndex = 8;
@@ -479,6 +481,8 @@ class _HomeShellState extends State<HomeShell> {
       screen = const CustomFieldsScreen();
     } else if (index == 12) {
       screen = const NotesScreen();
+    } else if (index == 13) {
+      screen = const StudioScreen();
     } else {
       screen = _PlaceholderScreen(title: _sections[index].label);
     }

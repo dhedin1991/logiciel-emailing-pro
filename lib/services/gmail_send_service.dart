@@ -33,6 +33,7 @@ class GmailSendService {
     String? bcc,
     List<String> attachmentPaths = const [],
     List<MimeAttachment>? preloadedAttachments,
+    List<MimeAttachment> inlineImages = const [],
     Map<String, String> extraHeaders = const {},
     String? messageId,
     String? bodyHash,
@@ -71,6 +72,7 @@ class GmailSendService {
         textBody: body,
         htmlBody: htmlBody,
         attachments: attachments,
+        inlineImages: htmlBody == null ? const [] : inlineImages,
         extraHeaders: extraHeaders,
       );
 

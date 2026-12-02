@@ -7,6 +7,7 @@ import 'campaign_recovery_service.dart';
 import 'contact_storage.dart';
 import 'history_storage.dart';
 import 'message_archive.dart';
+import 'mime_utils.dart';
 import 'send_jobs_manager.dart';
 import 'signature_renderer.dart';
 import 'signature_storage.dart';
@@ -102,6 +103,10 @@ Future<BulkSendQueueService> launchCampaign(CampaignState state, {bool skipAlrea
         personalize: _personalizeText,
         attachmentPaths: state.attachmentPaths,
         htmlBodyTemplate: state.htmlBodyTemplate,
+        inlineImages: [
+          for (final m in state.inlineImages)
+            MimeAttachment(name: m['name'] ?? 'image', mimeType: m['mime'] ?? 'image/png', base64Content: m['b64'] ?? '', contentId: m['cid']),
+        ],
         personalizeHtml: _personalizeHtml,
         onProgress: CampaignRecoveryService.updateProgress,
         messageId: messageId,

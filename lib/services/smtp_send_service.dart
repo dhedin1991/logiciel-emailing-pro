@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:mailer/mailer.dart';
 import 'package:mailer/smtp_server.dart';
@@ -50,6 +51,7 @@ class SmtpSendService {
     String? bcc,
     List<String> attachmentPaths = const [],
     List<MimeAttachment>? preloadedAttachments,
+    List<MimeAttachment> inlineImages = const [],
     PersistentConnection? connection,
     Map<String, String> extraHeaders = const {},
     String? messageId,
@@ -73,6 +75,15 @@ class SmtpSendService {
       extraHeaders.forEach((k, v) => message.headers[k] = MimeUtils.cleanHeader(v));
       for (final path in attachmentPaths) {
         message.attachments.add(FileAttachment(File(path)));
+      }
+      if (htmlBody != null) {
+        // Images intégrées au message : référencées dans le HTML par « cid:identifiant ».
+        for (final img in inlineImages) {
+          final bytes = base64.decode(img.base64Content.replaceAll(RegExp(r'\s'), ''));
+          message.attachments.add(StreamAttachment(Stream<List<int>>.value(bytes), img.mimeType, fileName: img.asciiName)
+            ..location = Location.inline
+            ..cid = '<${img.contentId}>');
+        }
       }
 
       if (connection != null) {
