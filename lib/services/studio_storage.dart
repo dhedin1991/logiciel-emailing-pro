@@ -1,12 +1,17 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import '../models/studio_brand.dart';
 import '../models/studio_doc.dart';
 import 'app_dirs.dart';
+import 'trash_service.dart';
 
 /// Enregistrement local des courriers du Studio E-mail (brouillons, avec leurs images).
 class StudioStorage {
   static Future<void> _queue = Future.value();
+
+  /// Change à chaque enregistrement venant d'ailleurs (synchro, restauration) : les écrans ouverts se rafraîchissent.
+  static final ValueNotifier<int> changes = ValueNotifier<int>(0);
 
   Future<File> _file() async {
     final dir = await getApplicationSupportDirectory();
@@ -60,10 +65,42 @@ class StudioStorage {
         await _save(docs);
       });
 
+  /// Supprime un courrier : il passe par la corbeille commune (restaurable pendant la durée de conservation).
   Future<void> remove(String id) => _locked(() async {
         final docs = await _load();
+        final removed = docs.where((d) => d.id == id).toList();
         docs.removeWhere((d) => d.id == id);
         await _save(docs);
+        if (removed.isNotEmpty) {
+          await TrashService.instance.add(
+            type: 'studioDoc',
+            label: removed.first.name,
+            payloads: removed.map((d) => d.toJson()).toList(),
+          );
+        }
+      });
+
+  /// Remplace toute la liste (synchronisation entre appareils).
+  Future<void> saveAll(List<StudioDoc> docs) => _locked(() async {
+        await _save(docs);
+        changes.value++;
+      });
+
+  /// Ajoute les courriers absents de cet appareil, sans rien écraser (sauvegarde restaurée, transfert, Wi-Fi).
+  Future<void> mergeMissing(List<StudioDoc> incoming) => _locked(() async {
+        final docs = await _load();
+        final ids = docs.map((d) => d.id).toSet();
+        var added = false;
+        for (final d in incoming) {
+          if (ids.add(d.id)) {
+            docs.add(d);
+            added = true;
+          }
+        }
+        if (added) {
+          await _save(docs);
+          changes.value++;
+        }
       });
 }
 

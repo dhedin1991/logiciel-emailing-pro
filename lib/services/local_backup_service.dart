@@ -7,6 +7,8 @@ import '../models/contact.dart';
 import '../models/contact_list.dart';
 import '../models/message_template.dart';
 import '../models/signature.dart';
+import '../models/studio_doc.dart';
+import 'studio_storage.dart';
 import 'contact_storage.dart';
 import 'template_storage.dart';
 import 'signature_storage.dart';
@@ -77,6 +79,12 @@ Future<void> mergeSyncData(Map<String, dynamic> data) async {
     }
   }
 
+  // Courriers du Studio E-mail : on ajoute ceux qui manquent, sans rien écraser.
+  final studioIncoming = [
+    for (final d in (data['studioDocs'] as List<dynamic>? ?? [])) StudioDoc.fromJson(d as Map<String, dynamic>),
+  ];
+  if (studioIncoming.isNotEmpty) await StudioStorage().mergeMissing(studioIncoming);
+
   final signatureStorage = SignatureStorage();
   final existingSignatureIds = (await signatureStorage.loadSignatures()).map((s) => s.id).toSet();
   for (final s in (data['signatures'] as List<dynamic>? ?? [])) {
@@ -94,12 +102,14 @@ Future<Map<String, dynamic>> buildSyncSnapshot() async {
   final templates = await TemplateStorage().loadTemplates();
   final signatures = await SignatureStorage().loadSignatures();
   final lists = await ContactListStorage().loadAll();
+  final studio = await StudioStorage().loadAll();
   return {
     'createdAt': DateTime.now().toIso8601String(),
     'contacts': contacts.map((c) => c.toJson()).toList(),
     'templates': templates.map((t) => t.toJson()).toList(),
     'signatures': signatures.map((s) => s.toJson()).toList(),
     'contactLists': lists.map((l) => l.toJson()).toList(),
+    'studioDocs': studio.map((d) => d.toJson()).toList(),
   };
 }
 
@@ -189,6 +199,7 @@ class LocalBackupService {
     final templates = await TemplateStorage().loadTemplates();
     final signatures = await SignatureStorage().loadSignatures();
     final lists = await ContactListStorage().loadAll();
+    final studio = await StudioStorage().loadAll();
 
     final data = {
       'createdAt': DateTime.now().toIso8601String(),
@@ -196,9 +207,10 @@ class LocalBackupService {
       'templates': templates.map((t) => t.toJson()).toList(),
       'signatures': signatures.map((s) => s.toJson()).toList(),
       'contactLists': lists.map((l) => l.toJson()).toList(),
+      'studioDocs': studio.map((d) => d.toJson()).toList(),
     };
 
-    if (contacts.isEmpty && templates.isEmpty && signatures.isEmpty && lists.isEmpty) {
+    if (contacts.isEmpty && templates.isEmpty && signatures.isEmpty && lists.isEmpty && studio.isEmpty) {
       await LogService().log('Sauvegarde locale ignorée : aucune donnée à sauvegarder (les anciennes sauvegardes sont conservées)');
       return null;
     }
@@ -210,7 +222,7 @@ class LocalBackupService {
     // rendre une sauvegarde illisible. Les fichiers exportés, eux, restent chiffrables par mot de passe.
     await file.writeAsString(jsonEncode(data));
     await _pruneOldBackups(dir);
-    await LogService().log('Sauvegarde locale créée (${contacts.length} contacts, ${templates.length} modèles, ${signatures.length} signatures)');
+    await LogService().log('Sauvegarde locale créée (${contacts.length} contacts, ${templates.length} modèles, ${signatures.length} signatures, ${studio.length} courriers Studio)');
     return file;
   }
 

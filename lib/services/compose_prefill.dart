@@ -13,6 +13,22 @@ class ComposePrefill {
 
   List<Contact>? pendingContacts;
 
+  /// Destinataires et courrier à ouvrir dans le Studio E-mail, consommés une seule fois.
+  List<Contact>? pendingStudioContacts;
+  String? pendingStudioDocId;
+
+  List<Contact>? consumeStudioContacts() {
+    final value = pendingStudioContacts;
+    pendingStudioContacts = null;
+    return value;
+  }
+
+  String? consumeStudioDocId() {
+    final value = pendingStudioDocId;
+    pendingStudioDocId = null;
+    return value;
+  }
+
   /// Augmente quand l'onglet Rédaction redevient actif : l'écran recharge alors ses listes
   /// (modèles, signatures, contacts) sans toucher au message en cours.
   final ValueNotifier<int> activated = ValueNotifier<int>(0);

@@ -11,13 +11,16 @@ import '../models/signature.dart';
 import '../models/studio_brand.dart';
 import '../models/studio_design.dart';
 import '../models/studio_doc.dart';
+import '../services/account_health.dart';
 import '../services/account_storage.dart';
 import '../services/biometric_service.dart';
+import '../services/compose_prefill.dart';
 import '../services/campaign_launcher.dart';
 import '../services/campaign_recovery_service.dart' show CampaignState;
 import '../services/contact_list_storage.dart';
 import '../services/contact_storage.dart';
 import '../services/email_dispatch_service.dart';
+import '../services/history_storage.dart';
 import '../services/message_archive.dart';
 import '../services/mime_utils.dart';
 import '../services/send_settings.dart';
@@ -56,6 +59,7 @@ class _StudioScreenState extends State<StudioScreen> {
   String? _loadError;
 
   StudioDoc? _doc;
+  List<Contact> _prefillContacts = [];
   Timer? _saveTimer;
   bool _dirty = false;
   String _device = 'desktop';
@@ -64,11 +68,19 @@ class _StudioScreenState extends State<StudioScreen> {
   @override
   void initState() {
     super.initState();
+    StudioStorage.changes.addListener(_onExternalChange);
     _reload();
+  }
+
+  /// Des courriers sont arrivés par synchronisation, restauration ou corbeille : on rafraîchit la liste
+  /// (jamais pendant qu'un courrier est ouvert, pour ne rien perturber la saisie).
+  void _onExternalChange() {
+    if (_doc == null && mounted) _reload();
   }
 
   @override
   void dispose() {
+    StudioStorage.changes.removeListener(_onExternalChange);
     _saveTimer?.cancel();
     if (_dirty && _doc != null) {
       // Dernier enregistrement en quittant l'écran.
@@ -88,6 +100,13 @@ class _StudioScreenState extends State<StudioScreen> {
         _loading = false;
         _loadError = null;
       });
+      final pre = ComposePrefill.instance.consumeStudioContacts();
+      if (pre != null && pre.isNotEmpty) _prefillContacts = pre;
+      final openId = ComposePrefill.instance.consumeStudioDocId();
+      if (openId != null) {
+        final d = docs.where((x) => x.id == openId).firstOrNull;
+        if (d != null) setState(() => _doc = d);
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -415,7 +434,7 @@ class _StudioScreenState extends State<StudioScreen> {
     final doc = _doc!;
     await _saveNow();
     if (!mounted) return;
-    await showDialog<void>(context: context, builder: (_) => _StudioSendDialog(doc: doc, brand: _brand));
+    await showDialog<void>(context: context, builder: (_) => _StudioSendDialog(doc: doc, brand: _brand, selected: _prefillContacts));
   }
 
   void _showHtml() {
@@ -474,6 +493,19 @@ class _StudioScreenState extends State<StudioScreen> {
               OutlinedButton.icon(onPressed: _editBrand, icon: const Icon(Icons.badge_outlined), label: const Text('Identité visuelle')),
             ],
           ),
+          if (_prefillContacts.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Card(
+                color: scheme.primaryContainer,
+                child: ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.group_outlined),
+                  title: Text('${_prefillContacts.length} contact(s) sélectionné(s) : ouvrez un courrier puis « Envoyer » pour leur écrire.'),
+                  trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _prefillContacts = [])),
+                ),
+              ),
+            ),
           const SizedBox(height: 12),
           Expanded(
             child: _docs.isEmpty
@@ -1171,7 +1203,8 @@ class _StudioScreenState extends State<StudioScreen> {
 class _StudioSendDialog extends StatefulWidget {
   final StudioDoc doc;
   final StudioBrand brand;
-  const _StudioSendDialog({required this.doc, required this.brand});
+  final List<Contact> selected;
+  const _StudioSendDialog({required this.doc, required this.brand, this.selected = const []});
 
   @override
   State<_StudioSendDialog> createState() => _StudioSendDialogState();
@@ -1188,7 +1221,7 @@ class _StudioSendDialogState extends State<_StudioSendDialog> {
   EmailAccount? _account;
   Signature? _signature;
   String _mode = 'test'; // test | single | bulk
-  String? _listId; // null = tous les contacts
+  String? _listId; // null = tous les contacts ; '__sel' = contacts sélectionnés
   final _toController = TextEditingController();
   final _nameController = TextEditingController();
 
@@ -1222,6 +1255,10 @@ class _StudioSendDialogState extends State<_StudioSendDialog> {
         _contacts = contacts;
         _lists = lists;
         _account = accounts.firstOrNull;
+        if (widget.selected.isNotEmpty) {
+          _mode = 'bulk';
+          _listId = '__sel';
+        }
         _signature = _defaultSignatureFor(_account);
         _loading = false;
       });
@@ -1245,7 +1282,9 @@ class _StudioSendDialogState extends State<_StudioSendDialog> {
   List<Contact> get _recipients {
     final base = _listId == null
         ? _contacts
-        : () {
+        : _listId == '__sel'
+            ? widget.selected
+            : () {
             final list = _lists.where((l) => l.id == _listId).firstOrNull;
             final ids = list == null ? <String>{} : list.contactIds.toSet();
             return _contacts.where((c) => ids.contains(c.id)).toList();
@@ -1285,6 +1324,21 @@ class _StudioSendDialogState extends State<_StudioSendDialog> {
     final blocking = render.issues.where((i) => i.blocking).toList();
     if (blocking.isNotEmpty) {
       _say('Envoi impossible : ${blocking.map((i) => i.message).join(' ')}', error: true);
+      return;
+    }
+    // Même contrôle que Rédaction : on ne lance rien si la connexion du compte a expiré.
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    try {
+      await AccountHealth.check();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (!mounted) return;
+    if (AccountHealth.expired.value.contains(account.email)) {
+      _say('La connexion de ${account.email} a expiré : reconnectez le compte (bandeau « Reconnecter » ou Paramètres > Comptes), puis relancez.', error: true);
       return;
     }
     if (_mode == 'test') return _sendTest(account, render);
@@ -1367,12 +1421,28 @@ class _StudioSendDialogState extends State<_StudioSendDialog> {
       _say('Aucun destinataire valide (les contacts « Ne plus contacter » et les adresses invalides sont exclus).', error: true);
       return;
     }
+    var quotaNote = '';
+    var sentToday = 0;
+    try {
+      sentToday = await HistoryStorage().countSuccessToday(account.email);
+      final limit = SendSettings.instance.dailyLimitFor(account.provider);
+      if (limit > 0) {
+        final left = limit - sentToday;
+        quotaNote = '\n\nAujourd\'hui : $sentToday déjà envoyé(s) sur $limit (limite de ${account.email}), il reste $left.';
+        if (recipients.length > left) {
+          quotaNote += ' L\'envoi s\'arrêtera avant la fin : le reste devra être relancé demain.';
+        }
+      }
+    } catch (_) {
+      quotaNote = '';
+    }
+    if (!mounted) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Confirmer l\'envoi'),
         content: Text('Envoyer « ${widget.doc.subject.trim()} » à ${recipients.length} destinataire(s) depuis ${account.email} ?\n\n'
-            'Les envois partent un par un. Une même adresse ne reçoit jamais deux fois le même message dans la journée.'),
+            'Les envois partent un par un. Une même adresse ne reçoit jamais deux fois le même message dans la journée.$quotaNote'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Envoyer')),
@@ -1380,6 +1450,22 @@ class _StudioSendDialogState extends State<_StudioSendDialog> {
       ),
     );
     if (ok != true || !mounted) return;
+    if (account.provider == 'gmail' && sentToday + recipients.length > 450) {
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Limite Gmail'),
+          content: Text('Ce compte a déjà envoyé $sentToday e-mail(s) aujourd\'hui. Avec cet envoi de ${recipients.length}, le total atteindrait '
+              '${sentToday + recipients.length}, proche ou au-delà de la limite Gmail (environ 500/jour), ce qui peut faire bloquer '
+              'temporairement le compte Google. Continuer quand même ?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Continuer')),
+          ],
+        ),
+      );
+      if (proceed != true || !mounted) return;
+    }
     if (!await BiometricService().guard(BiometricScope.bulkSend, reason: 'Confirmez l\'envoi en masse avec votre empreinte')) {
       _say('Envoi annulé : l\'empreinte n\'a pas été validée.', error: true);
       return;
@@ -1500,6 +1586,8 @@ class _StudioSendDialogState extends State<_StudioSendDialog> {
                             isExpanded: true,
                             decoration: const InputDecoration(labelText: 'Destinataires', border: OutlineInputBorder(), isDense: true),
                             items: [
+                              if (widget.selected.isNotEmpty)
+                                DropdownMenuItem<String?>(value: '__sel', child: Text('Contacts sélectionnés (${widget.selected.length})')),
                               const DropdownMenuItem<String?>(value: null, child: Text('Tous mes contacts')),
                               for (final l in _lists) DropdownMenuItem<String?>(value: l.id, child: Text(l.name, overflow: TextOverflow.ellipsis)),
                             ],

@@ -16,6 +16,8 @@ import '../models/email_account.dart';
 import '../models/snippet.dart';
 import 'account_storage.dart';
 import 'note_storage.dart';
+import 'studio_storage.dart';
+import '../models/studio_doc.dart';
 import 'backup_crypto.dart';
 import 'contact_list_storage.dart';
 import 'snippet_storage.dart';
@@ -185,6 +187,13 @@ class SyncService {
         label: 'Bloc-notes',
         load: () async => (await NoteStorage().loadAll()).map((e) => e.toJson()).toList(),
         save: (items) => NoteStorage().saveAll(items.map(Note.fromJson).toList()),
+        idOf: idOf,
+      ),
+      _SyncCollection(
+        type: 'studioDocs',
+        label: 'Studio E-mail',
+        load: () async => (await StudioStorage().loadAll()).map((e) => e.toJson()).toList(),
+        save: (items) => StudioStorage().saveAll(items.map(StudioDoc.fromJson).toList()),
         idOf: idOf,
       ),
       if (includeAccounts)

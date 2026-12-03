@@ -6,6 +6,7 @@ import '../models/scheduled_email.dart';
 import '../models/sent_email_log.dart';
 import '../models/signature.dart';
 import '../models/snippet.dart';
+import '../models/studio_doc.dart';
 import 'contact_list_storage.dart';
 import 'contact_storage.dart';
 import 'draft_storage.dart';
@@ -13,6 +14,7 @@ import 'history_storage.dart';
 import 'scheduled_email_storage.dart';
 import 'signature_storage.dart';
 import 'snippet_storage.dart';
+import 'studio_storage.dart';
 import 'template_storage.dart';
 import 'trash_service.dart';
 
@@ -20,6 +22,9 @@ import 'trash_service.dart';
 void registerTrashRestorers() {
   final trash = TrashService.instance;
 
+  trash.restorers['studioDoc'] = (payloads) async {
+    await StudioStorage().mergeMissing(payloads.map(StudioDoc.fromJson).toList());
+  };
   trash.restorers['contact'] = (payloads) async {
     await ContactStorage().addContacts(payloads.map(Contact.fromJson).toList());
   };

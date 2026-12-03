@@ -43,6 +43,7 @@ class _TrashScreenState extends State<TrashScreen> {
     'snippet': 'Texte court',
     'scheduled': 'Envoi programmé',
     'history': 'Historique',
+    'studioDoc': 'Courrier Studio',
   };
 
   static const _typeIcons = {
@@ -54,6 +55,7 @@ class _TrashScreenState extends State<TrashScreen> {
     'snippet': Icons.short_text,
     'scheduled': Icons.schedule_send_outlined,
     'history': Icons.history,
+    'studioDoc': Icons.auto_awesome_mosaic_outlined,
   };
 
   int _daysLeft(TrashItem item) {

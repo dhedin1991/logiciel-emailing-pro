@@ -765,6 +765,13 @@ class _ContactsScreenState extends State<ContactsScreen> with LoadGuard<Contacts
     widget.onNavigate?.call(3);
   }
 
+  void _goToStudioWithSelection() {
+    final selected = _contacts.where((c) => _selectedIds.contains(c.id)).toList();
+    if (selected.isEmpty) return;
+    ComposePrefill.instance.pendingStudioContacts = selected;
+    widget.onNavigate?.call(13);
+  }
+
   Future<void> _removeContact(String id) async {
     final contact = _contacts.firstWhere((c) => c.id == id);
     await deleteWithUndo(
@@ -1147,6 +1154,13 @@ class _ContactsScreenState extends State<ContactsScreen> with LoadGuard<Contacts
                     onPressed: _goToComposeWithSelection,
                     icon: const Icon(Icons.edit_outlined),
                     label: Text('Rédiger (${_selectedIds.length})'),
+                  ),
+                if (_selectedIds.isNotEmpty) const SizedBox(width: 8),
+                if (_selectedIds.isNotEmpty)
+                  OutlinedButton.icon(
+                    onPressed: _goToStudioWithSelection,
+                    icon: const Icon(Icons.auto_awesome_mosaic_outlined),
+                    label: const Text('Studio'),
                   ),
                 const SizedBox(width: 12),
                 SortMenuButton(

@@ -1,5 +1,7 @@
 import '../widgets/load_guard.dart';
 import 'package:flutter/material.dart';
+import '../models/studio_doc.dart';
+import '../services/studio_storage.dart';
 import 'package:uuid/uuid.dart';
 import '../models/email_draft.dart';
 import '../services/compose_prefill.dart';
@@ -19,6 +21,7 @@ class DraftsScreen extends StatefulWidget {
 class _DraftsScreenState extends State<DraftsScreen> with LoadGuard<DraftsScreen> {
   final _storage = DraftStorage();
   List<EmailDraft> _drafts = [];
+  List<StudioDoc> _studioDocs = [];
   bool _loading = true;
 
   @override
@@ -31,9 +34,14 @@ class _DraftsScreenState extends State<DraftsScreen> with LoadGuard<DraftsScreen
 
   Future<void> _doLoad() async {
     final drafts = await _storage.loadDrafts();
+    List<StudioDoc> studio = [];
+    try {
+      studio = await StudioStorage().loadAll();
+    } catch (_) {}
     if (!mounted) return;
     setState(() {
       _drafts = drafts;
+      _studioDocs = studio;
       _loading = false;
     });
   }
@@ -75,6 +83,33 @@ class _DraftsScreenState extends State<DraftsScreen> with LoadGuard<DraftsScreen
 
   @override
   Widget build(BuildContext context) {
+    return Column(children: [
+      if (_studioDocs.isNotEmpty) _studioStrip(context),
+      Expanded(child: _buildDrafts(context)),
+    ]);
+  }
+
+  Widget _studioStrip(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+      child: Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        Icon(Icons.auto_awesome_mosaic_outlined, size: 18, color: cs.primary),
+        const Text('Studio E-mail :', style: TextStyle(fontWeight: FontWeight.w700)),
+        for (final d in _studioDocs.take(8))
+          ActionChip(
+            label: Text(d.name, overflow: TextOverflow.ellipsis),
+            onPressed: () {
+              ComposePrefill.instance.pendingStudioDocId = d.id;
+              widget.onNavigate(13);
+            },
+          ),
+      ]),
+    );
+  }
+
+  Widget _buildDrafts(BuildContext context) {
     if (_loading && loadError != null) return loadErrorView(_load);
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_drafts.isEmpty) {
