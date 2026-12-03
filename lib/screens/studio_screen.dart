@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
 import '../models/contact.dart';
 import '../models/contact_list.dart';
 import '../models/email_account.dart';
@@ -23,6 +25,7 @@ import '../services/email_dispatch_service.dart';
 import '../services/history_storage.dart';
 import '../services/message_archive.dart';
 import '../services/mime_utils.dart';
+import '../services/scheduled_campaign_service.dart';
 import '../services/send_settings.dart';
 import '../services/signature_renderer.dart';
 import '../services/signature_storage.dart';
@@ -1222,6 +1225,8 @@ class _StudioSendDialogState extends State<_StudioSendDialog> {
   Signature? _signature;
   String _mode = 'test'; // test | single | bulk
   String? _listId; // null = tous les contacts ; '__sel' = contacts sélectionnés
+  final List<String> _attachments = [];
+  DateTime? _scheduledFor;
   final _toController = TextEditingController();
   final _nameController = TextEditingController();
 
@@ -1341,10 +1346,69 @@ class _StudioSendDialogState extends State<_StudioSendDialog> {
       _say('La connexion de ${account.email} a expiré : reconnectez le compte (bandeau « Reconnecter » ou Paramètres > Comptes), puis relancez.', error: true);
       return;
     }
+    final attachError = await _checkAttachments();
+    if (attachError != null) {
+      _say(attachError, error: true);
+      return;
+    }
+    if (!mounted) return;
     if (_mode == 'test') return _sendTest(account, render);
     if (_mode == 'single') return _sendSingle(account, render);
     return _sendBulk(account, render);
   }
+
+  static const _maxAttachBytes = 20 * 1024 * 1024;
+
+  Future<void> _pickAttachments() async {
+    final res = await FilePicker.platform.pickFiles(allowMultiple: true);
+    if (res == null || !mounted) return;
+    setState(() {
+      for (final f in res.files) {
+        final path = f.path;
+        if (path != null && !_attachments.contains(path)) _attachments.add(path);
+      }
+    });
+  }
+
+  String _baseName(String path) => path.split(RegExp(r'[\\/]')).last;
+
+  /// Vérifie que les pièces jointes existent encore et que leur poids total reste raisonnable.
+  Future<String?> _checkAttachments() async {
+    var total = 0;
+    for (final path in _attachments) {
+      final f = File(path);
+      if (!await f.exists()) return 'La pièce jointe « ${_baseName(path)} » est introuvable : retirez-la ou rajoutez-la.';
+      total += await f.length();
+    }
+    if (total > _maxAttachBytes) {
+      return 'Les pièces jointes pèsent ${(total / 1048576).toStringAsFixed(1)} Mo : au-delà de 20 Mo, la plupart des messageries refusent le message.';
+    }
+    return null;
+  }
+
+  Future<void> _pickSchedule() async {
+    final date = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now().add(const Duration(minutes: 5)),
+      firstDate: DateTime.now(),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(DateTime.now().add(const Duration(minutes: 5))));
+    if (time == null || !mounted) return;
+    final when = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    if (!when.isAfter(DateTime.now())) {
+      _say('Choisissez une heure dans le futur.', error: true);
+      return;
+    }
+    setState(() {
+      _scheduledFor = when;
+      _message = null;
+    });
+  }
+
+  String _fmtWhen(DateTime d) =>
+      '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year} à ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
   Future<void> _sendTest(EmailAccount account, StudioRender render) async {
     setState(() {
@@ -1366,6 +1430,7 @@ class _StudioSendDialogState extends State<_StudioSendDialog> {
         body: composed.text,
         htmlBody: composed.html,
         inlineImages: _inline(render),
+        attachmentPaths: List.of(_attachments),
         isTest: true,
       );
       _say('Test envoyé à ${account.email} : vérifiez votre boîte de réception (et les indésirables).');
@@ -1405,6 +1470,7 @@ class _StudioSendDialogState extends State<_StudioSendDialog> {
         body: composed.text,
         htmlBody: composed.html,
         inlineImages: _inline(render),
+        attachmentPaths: List.of(_attachments),
         messageId: archiveId,
       );
       _say('E-mail envoyé à $to.');
@@ -1483,7 +1549,7 @@ class _StudioSendDialogState extends State<_StudioSendDialog> {
         htmlBodyTemplate: render.html,
         inlineImages: render.inlineImages,
         signatureId: _signature?.id,
-        attachmentPaths: const [],
+        attachmentPaths: List.of(_attachments),
         minDelayMs: cfg.minDelayMs,
         maxDelayMs: cfg.maxDelayMs < cfg.minDelayMs ? cfg.minDelayMs : cfg.maxDelayMs,
         maxRetries: cfg.maxRetries,
@@ -1492,6 +1558,38 @@ class _StudioSendDialogState extends State<_StudioSendDialog> {
         remainingContactIds: recipients.map((c) => c.id).toList(),
         startedAt: DateTime.now(),
       );
+      final when = _scheduledFor;
+      if (when != null) {
+        if (!when.isAfter(DateTime.now())) {
+          _say('L\'heure programmée est déjà passée : choisissez-en une autre.', error: true);
+          return;
+        }
+        await ScheduledCampaignService().add(ScheduledCampaign(
+          id: const Uuid().v4(),
+          sendAt: when,
+          label: '${account.email} — ${recipients.length} destinataire(s) — ${widget.doc.subject.trim()}',
+          state: CampaignState(
+            accountEmail: state.accountEmail,
+            subjectTemplate: state.subjectTemplate,
+            bodyTemplate: state.bodyTemplate,
+            htmlBodyTemplate: state.htmlBodyTemplate,
+            inlineImages: state.inlineImages,
+            signatureId: state.signatureId,
+            attachmentPaths: state.attachmentPaths,
+            minDelayMs: state.minDelayMs,
+            maxDelayMs: state.maxDelayMs,
+            maxRetries: state.maxRetries,
+            maxPerHour: state.maxPerHour,
+            totalCount: state.totalCount,
+            remainingContactIds: state.remainingContactIds,
+            startedAt: when,
+          ),
+        ));
+        if (!mounted) return;
+        _say('Campagne programmée le ${_fmtWhen(when)} (${recipients.length} destinataires). Le logiciel doit être ouvert à ce moment-là.');
+        setState(() => _scheduledFor = null);
+        return;
+      }
       // Même mécanisme que la page Rédaction : file séquentielle, reprise possible, anti-doublon actif.
       final queue = await launchCampaign(state);
       if (!mounted) return;
@@ -1551,6 +1649,15 @@ class _StudioSendDialogState extends State<_StudioSendDialog> {
                           onChanged: (s) => setState(() => _signature = s),
                         ),
                         const SizedBox(height: 12),
+                        Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                          OutlinedButton.icon(onPressed: _busy ? null : _pickAttachments, icon: const Icon(Icons.attach_file, size: 18), label: const Text('Pièces jointes')),
+                          for (final path in _attachments)
+                            InputChip(
+                              label: Text(_baseName(path), overflow: TextOverflow.ellipsis),
+                              onDeleted: _busy ? null : () => setState(() => _attachments.remove(path)),
+                            ),
+                        ]),
+                        const SizedBox(height: 12),
                         SegmentedButton<String>(
                           showSelectedIcon: false,
                           segments: const [
@@ -1595,6 +1702,16 @@ class _StudioSendDialogState extends State<_StudioSendDialog> {
                           ),
                           const SizedBox(height: 8),
                           Text('${_recipients.length} destinataire(s) valide(s). Les contacts « Ne plus contacter » sont exclus.'),
+                          const SizedBox(height: 8),
+                          Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                            OutlinedButton.icon(
+                              onPressed: _busy ? null : _pickSchedule,
+                              icon: const Icon(Icons.schedule, size: 18),
+                              label: Text(_scheduledFor == null ? 'Programmer l\'envoi' : 'Le ${_fmtWhen(_scheduledFor!)}'),
+                            ),
+                            if (_scheduledFor != null)
+                              IconButton(tooltip: 'Annuler la programmation', icon: const Icon(Icons.close), onPressed: () => setState(() => _scheduledFor = null)),
+                          ]),
                           if (!SendSettings.instance.optOutFooter)
                             Padding(
                               padding: const EdgeInsets.only(top: 6),
@@ -1636,7 +1753,7 @@ class _StudioSendDialogState extends State<_StudioSendDialog> {
         FilledButton.icon(
           onPressed: (_busy || _loading || _account == null) ? null : _send,
           icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send),
-          label: Text(_mode == 'test' ? 'Envoyer le test' : (_mode == 'single' ? 'Envoyer' : 'Lancer la campagne')),
+          label: Text(_mode == 'test' ? 'Envoyer le test' : (_mode == 'single' ? 'Envoyer' : (_scheduledFor != null ? 'Programmer la campagne' : 'Lancer la campagne'))),
         ),
       ],
     );
