@@ -259,7 +259,9 @@ class _EmailingProAppState extends State<EmailingProApp> {
     await ThemeService.instance.load();
     // Sauvegarde locale automatique (silencieuse, non bloquante) : ne
     // retarde jamais le démarrage même en cas de lenteur ou d'erreur.
-    unawaited(LocalBackupService().backupIfNeeded());
+    // Différée : lue au même moment que l'écran de connexion, elle occupait le coffre sécurisé du téléphone
+    // et faisait expirer la lecture du mot de passe.
+    Future.delayed(const Duration(seconds: 45), () => LocalBackupService().backupIfNeeded().catchError((_) => null));
     // Durée minimale d'affichage pour que le logo soit bien visible, même
     // si le chargement est quasi instantané.
     final remaining = const Duration(milliseconds: 900) - stopwatch.elapsed;

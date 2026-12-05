@@ -60,8 +60,8 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
     try {
       // Le coffre sécurisé du téléphone peut rester bloqué ou devenir illisible (réinstallation, restauration
       // automatique d'Android) : sans ce garde-fou l'application tournait indéfiniment sans rien afficher.
-      has = await _authService.hasCredentials().timeout(const Duration(seconds: 12));
-      username = has ? await _authService.getUsername().timeout(const Duration(seconds: 12)) : null;
+      has = await _authService.hasCredentials().timeout(const Duration(seconds: 30));
+      username = has ? await _authService.getUsername().timeout(const Duration(seconds: 30)) : null;
     } catch (e) {
       if (!mounted) return;
       setState(() {
