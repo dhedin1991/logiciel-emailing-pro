@@ -4,7 +4,7 @@ import '../widgets/settings_card.dart';
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
 
-  static const appVersion = '1.27.4';
+  static const appVersion = '1.27.5';
   static const buildNumber = '1';
   static const releaseDate = '2026-11-29';
 

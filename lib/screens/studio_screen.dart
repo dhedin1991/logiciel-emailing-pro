@@ -63,6 +63,8 @@ class _StudioScreenState extends State<StudioScreen> {
 
   StudioDoc? _doc;
   List<Contact> _prefillContacts = [];
+  /// Position d'insertion des nouveaux blocs : null = à la fin, 0 = tout en haut, k = après le bloc k.
+  int? _insertPos;
   Timer? _saveTimer;
   bool _dirty = false;
   String _device = 'desktop';
@@ -775,13 +777,30 @@ class _StudioScreenState extends State<StudioScreen> {
         Wrap(
           spacing: 8,
           runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
+            const Text('Ajouter un bloc', style: TextStyle(fontWeight: FontWeight.w600)),
+            DropdownButton<int?>(
+              value: (_insertPos != null && _insertPos! <= doc.blocks.length) ? _insertPos : null,
+              items: [
+                const DropdownMenuItem<int?>(value: null, child: Text('à la fin')),
+                if (doc.blocks.isNotEmpty) const DropdownMenuItem<int?>(value: 0, child: Text('tout en haut (avant le bloc 1)')),
+                for (var k = 1; k < doc.blocks.length; k++) DropdownMenuItem<int?>(value: k, child: Text('après le bloc $k')),
+              ],
+              onChanged: (v) => setState(() => _insertPos = v),
+            ),
             for (final t in StudioBlockType.values)
               ActionChip(
                 avatar: const Icon(Icons.add, size: 16),
                 label: Text(studioBlockLabel(t)),
                 onPressed: () {
-                  doc.blocks.add(_newBlock(t));
+                  final pos = _insertPos;
+                  if (pos == null || pos >= doc.blocks.length) {
+                    doc.blocks.add(_newBlock(t));
+                  } else {
+                    doc.blocks.insert(pos, _newBlock(t));
+                    _insertPos = pos + 1; // le bloc suivant vient juste après celui-ci
+                  }
                   _changed();
                 },
               ),
@@ -1661,9 +1680,9 @@ class _StudioSendDialogState extends State<_StudioSendDialog> {
                         SegmentedButton<String>(
                           showSelectedIcon: false,
                           segments: const [
-                            ButtonSegment(value: 'test', label: Text('Test')),
-                            ButtonSegment(value: 'single', label: Text('Un destinataire')),
-                            ButtonSegment(value: 'bulk', label: Text('Contacts')),
+                            ButtonSegment(value: 'test', label: Text('Test (moi)')),
+                            ButtonSegment(value: 'single', label: Text('Une personne')),
+                            ButtonSegment(value: 'bulk', label: Text('Liste / contacts')),
                           ],
                           selected: {_mode},
                           onSelectionChanged: (s) => setState(() {
@@ -1700,6 +1719,11 @@ class _StudioSendDialogState extends State<_StudioSendDialog> {
                             ],
                             onChanged: (v) => setState(() => _listId = v),
                           ),
+                          if (_lists.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.only(top: 6),
+                              child: Text('Aucune liste de contacts pour le moment : créez-en une dans Contacts > Listes pour la retrouver ici.', style: TextStyle(fontSize: 12)),
+                            ),
                           const SizedBox(height: 8),
                           Text('${_recipients.length} destinataire(s) valide(s). Les contacts « Ne plus contacter » sont exclus.'),
                           const SizedBox(height: 8),
