@@ -56,7 +56,14 @@ class ScheduledCampaignService {
       final f = await _file();
       if (!await f.exists()) return [];
       final list = jsonDecode(await f.readAsString()) as List<dynamic>;
-      return list.map((e) => ScheduledCampaign.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+      // Une entrée abîmée est ignorée seule : les autres campagnes programmées ne sont pas perdues.
+      final out = <ScheduledCampaign>[];
+      for (final e in list) {
+        try {
+          out.add(ScheduledCampaign.fromJson(Map<String, dynamic>.from(e as Map)));
+        } catch (_) {}
+      }
+      return out;
     } catch (e) {
       try {
         await quarantineCorruptFile(await _file(), e);

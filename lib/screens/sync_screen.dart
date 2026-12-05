@@ -643,6 +643,7 @@ class _SyncScreenState extends State<SyncScreen> {
                       value: _syncAccounts,
                       onChanged: (v) async {
                         await _syncService.setAccountSync(v);
+                        if (!mounted) return;
                         setState(() => _syncAccounts = v);
                       },
                     ),

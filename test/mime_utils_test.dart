@@ -62,5 +62,19 @@ void main() {
       );
       expect(msg, contains('List-Unsubscribe: <mailto:moi@x.fr>'));
     });
+    test('un long objet accentué est coupé en mots codés de 75 caractères maximum', () {
+      final subject = 'Réunion très importante à propos de l\'été et des événements prévus ${'é' * 40}';
+      final encoded = MimeUtils.encodeHeaderText(subject);
+      final words = encoded.split('\r\n ');
+      expect(words.length, greaterThan(1));
+      for (final w in words) {
+        expect(w.length, lessThanOrEqualTo(75));
+        expect(w.startsWith('=?UTF-8?B?') && w.endsWith('?='), isTrue);
+      }
+      final decoded = words
+          .map((w) => utf8.decode(base64.decode(w.substring(10, w.length - 2))))
+          .join();
+      expect(decoded, subject);
+    });
   });
 }

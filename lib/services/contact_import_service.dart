@@ -118,6 +118,7 @@ class ContactImportService {
   Future<ImportResult> _fromExcel(String path) async {
     final bytes = await File(path).readAsBytes();
     final workbook = Excel.decodeBytes(bytes);
+    if (workbook.tables.isEmpty) return const ImportResult(contacts: [], rejected: [], totalRows: 0);
     final sheet = workbook.tables[workbook.tables.keys.first];
     if (sheet == null) return const ImportResult(contacts: [], rejected: [], totalRows: 0);
     final rows = sheet.rows.map((row) => row.map((cell) => cell?.value?.toString() ?? '').toList()).toList();

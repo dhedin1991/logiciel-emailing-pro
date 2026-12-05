@@ -34,7 +34,20 @@ class MimeUtils {
   static String encodeHeaderText(String value) {
     final clean = cleanHeader(value);
     if (RegExp(r'^[\x20-\x7E]*$').hasMatch(clean)) return clean;
-    return '=?UTF-8?B?${base64.encode(utf8.encode(clean))}?=';
+    // RFC 2047 : un « mot codé » ne dépasse pas 75 caractères. Les longs objets accentués sont donc coupés
+    // en plusieurs mots (jamais au milieu d'un caractère) sur des lignes repliées, sinon certains serveurs les refusent.
+    final words = <String>[];
+    var chunk = <int>[];
+    for (final rune in clean.runes) {
+      final bytes = utf8.encode(String.fromCharCode(rune));
+      if (chunk.length + bytes.length > 42) {
+        words.add('=?UTF-8?B?${base64.encode(chunk)}?=');
+        chunk = <int>[];
+      }
+      chunk.addAll(bytes);
+    }
+    if (chunk.isNotEmpty) words.add('=?UTF-8?B?${base64.encode(chunk)}?=');
+    return words.join('\r\n ');
   }
 
   /// Adresse d'expéditeur avec nom d'affichage : "Nom" <adresse>.

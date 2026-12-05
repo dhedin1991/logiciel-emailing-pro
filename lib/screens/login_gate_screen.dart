@@ -49,6 +49,7 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
   Future<void> _check() async {
     final has = await _authService.hasCredentials();
     final username = has ? await _authService.getUsername() : null;
+    if (!mounted) return;
     setState(() {
       _hasCredentials = has;
       _savedUsername = username;
@@ -100,6 +101,7 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
       return;
     }
     final locked = await _authService.remainingLockSeconds();
+    if (!mounted) return;
     if (locked > 0) {
       setState(() => _errorMessage = 'Trop d\'essais. Réessayez dans $locked s.');
       return;

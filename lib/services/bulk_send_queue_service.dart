@@ -387,7 +387,7 @@ class BulkSendQueueService extends ChangeNotifier {
       } catch (_) {}
 
       // Délai configurable (fixe ou aléatoire dans une plage) avant le suivant.
-      final delay = minDelayMs == maxDelayMs
+      final delay = maxDelayMs <= minDelayMs
           ? minDelayMs
           : minDelayMs + Random().nextInt(maxDelayMs - minDelayMs + 1);
       await Future.delayed(Duration(milliseconds: delay));
