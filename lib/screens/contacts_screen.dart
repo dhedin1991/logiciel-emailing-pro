@@ -650,7 +650,7 @@ class _ContactsScreenState extends State<ContactsScreen> with LoadGuard<Contacts
   List<List<Contact>> get _duplicateGroups {
     final byEmail = <String, List<Contact>>{};
     for (final c in _contacts) {
-      byEmail.putIfAbsent(c.email.toLowerCase(), () => []).add(c);
+      byEmail.putIfAbsent(c.email.trim().toLowerCase(), () => []).add(c);
     }
     return byEmail.values.where((g) => g.length > 1).toList();
   }
@@ -662,13 +662,41 @@ class _ContactsScreenState extends State<ContactsScreen> with LoadGuard<Contacts
     var mergedNote = kept.note;
     var company = kept.company;
     var phone = kept.phone;
+    var status = kept.status;
+    final custom = Map<String, String>.of(kept.custom);
     for (final o in others) {
       mergedTags.addAll(o.tags);
+      // Un refus de contact n'est JAMAIS perdu par une fusion.
+      if (o.status == 'Ne plus contacter') status = o.status;
+      if (status.isEmpty) status = o.status;
+      o.custom.forEach((k, v) {
+        if ((custom[k] ?? '').isEmpty) custom[k] = v;
+      });
       if (mergedNote.isEmpty) mergedNote = o.note;
       if (company.isEmpty) company = o.company;
       if (phone.isEmpty) phone = o.phone;
     }
-    await _storage.updateContact(kept.copyWith(tags: mergedTags.toList(), note: mergedNote, company: company, phone: phone));
+    await _storage.updateContact(kept.copyWith(tags: mergedTags.toList(), note: mergedNote, company: company, phone: phone, status: status, custom: custom));
+    // Les listes qui contenaient un doublon contiennent désormais le contact conservé.
+    final removedIds = others.map((o) => o.id).toSet();
+    final listStorage = ContactListStorage();
+    final lists = await listStorage.loadAll();
+    var listsChanged = false;
+    final newLists = <ContactList>[];
+    for (final l in lists) {
+      if (l.contactIds.any(removedIds.contains)) {
+        final ids = <String>[];
+        for (final id in l.contactIds) {
+          final mapped = removedIds.contains(id) ? kept.id : id;
+          if (!ids.contains(mapped)) ids.add(mapped);
+        }
+        newLists.add(ContactList(id: l.id, name: l.name, contactIds: ids));
+        listsChanged = true;
+      } else {
+        newLists.add(l);
+      }
+    }
+    if (listsChanged) await listStorage.saveAll(newLists);
     for (final o in others) {
       await _storage.removeContact(o.id);
     }
