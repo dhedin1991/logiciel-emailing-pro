@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../services/biometric_service.dart';
 import '../services/app_auth_service.dart';
 import '../widgets/password_field.dart';
@@ -16,6 +17,7 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
   final _passwordFocusNode = FocusNode();
 
   bool _loading = true;
+  String? _storageError;
   bool _hasCredentials = false;
   final _biometric = BiometricService();
   bool _biometricReady = false;
@@ -47,8 +49,27 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
   /// session persistante. On récupère juste l'identifiant mémorisé pour le
   /// pré-remplir.
   Future<void> _check() async {
-    final has = await _authService.hasCredentials();
-    final username = has ? await _authService.getUsername() : null;
+    if (_storageError != null || !_loading) {
+      setState(() {
+        _storageError = null;
+        _loading = true;
+      });
+    }
+    bool has;
+    String? username;
+    try {
+      // Le coffre sécurisé du téléphone peut rester bloqué ou devenir illisible (réinstallation, restauration
+      // automatique d'Android) : sans ce garde-fou l'application tournait indéfiniment sans rien afficher.
+      has = await _authService.hasCredentials().timeout(const Duration(seconds: 12));
+      username = has ? await _authService.getUsername().timeout(const Duration(seconds: 12)) : null;
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _storageError = e.toString();
+        _loading = false;
+      });
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _hasCredentials = has;
@@ -124,11 +145,68 @@ class _LoginGateScreenState extends State<LoginGateScreen> {
     }
   }
 
+  Widget _buildStorageError(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.lock_reset, size: 48),
+                const SizedBox(height: 12),
+                const Text('Le coffre sécurisé du téléphone ne répond pas', textAlign: TextAlign.center, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 10),
+                const Text(
+                  'Réessayez d\'abord. Si le message revient, les données protégées de cette installation sont illisibles '
+                  '(souvent après une réinstallation) : vous pouvez les réinitialiser. Les contacts, modèles et comptes de CE '
+                  'téléphone seront alors vides ; ils reviendront par la synchronisation ou une sauvegarde.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(_storageError ?? '', textAlign: TextAlign.center, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
+                const SizedBox(height: 16),
+                FilledButton.icon(onPressed: _check, icon: const Icon(Icons.refresh), label: const Text('Réessayer')),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final ok = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('Réinitialiser les données sécurisées ?'),
+                        content: const Text('Tout ce qui est stocké dans le coffre de ce téléphone sera effacé (contacts, comptes, mot de passe de l\'application). Cette action est définitive.'),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+                          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Réinitialiser')),
+                        ],
+                      ),
+                    );
+                    if (ok != true) return;
+                    try {
+                      await const FlutterSecureStorage().deleteAll().timeout(const Duration(seconds: 12));
+                    } catch (_) {}
+                    if (mounted) await _check();
+                  },
+                  icon: const Icon(Icons.delete_forever_outlined),
+                  label: const Text('Réinitialiser les données sécurisées'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+
+    if (_storageError != null) return _buildStorageError(context);
 
     if (_authenticated) {
       return widget.child;
