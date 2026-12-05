@@ -65,6 +65,7 @@ class _StudioScreenState extends State<StudioScreen> {
   List<Contact> _prefillContacts = [];
   /// Position d'insertion des nouveaux blocs : null = à la fin, 0 = tout en haut, k = après le bloc k.
   int? _insertPos;
+  String _starter = 'announce';
   Timer? _saveTimer;
   bool _dirty = false;
   String _device = 'desktop';
@@ -435,11 +436,56 @@ class _StudioScreenState extends State<StudioScreen> {
 
   // ------------------------------------------------------------------ envoi
 
-  Future<void> _openSend() async {
-    final doc = _doc!;
-    await _saveNow();
-    if (!mounted) return;
-    await showDialog<void>(context: context, builder: (_) => _StudioSendDialog(doc: doc, brand: _brand, selected: _prefillContacts));
+  void _showGuide() {
+    Widget h(String t) => Padding(padding: const EdgeInsets.only(top: 14, bottom: 4), child: Text(t, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)));
+    Widget p(String t) => Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(t));
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Studio E-mail : mode d\'emploi'),
+        content: SizedBox(
+          width: 520,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                p('Le Studio sert à écrire un joli message (titres, images, boutons) et à l\'envoyer comme un mail normal. Tout se choisit dans des listes déroulantes.'),
+                h('Pour commencer'),
+                p('1. Sur la page « Mes courriers », choisissez « Je commence avec » (annonce, texte seul ou page vide).'),
+                p('2. Touchez « Créer le courrier ». Votre travail s\'enregistre tout seul.'),
+                h('Les 5 étapes, de haut en bas'),
+                p('1. De qui, pour qui : « De » = votre adresse d\'envoi. « À » = un test à vous-même, une seule personne, tous vos contacts ou une de vos listes. La signature est facultative.'),
+                p('2. Objet et pièces jointes : écrivez l\'objet. Joignez des fichiers si besoin (20 Mo au total maximum).'),
+                p('3. Apparence : choisissez un design (il règle couleurs et police). Vous pouvez ensuite changer la couleur, le fond, la police et ajouter votre logo.'),
+                p('4. Contenu : « Je veux ajouter » (titre, texte, image, bouton…), « À quelle place », puis « Ajouter ce bloc ». Remplissez chaque bloc. Les flèches montent ou descendent un bloc, la croix le supprime.'),
+                p('5. Envoyer : lisez les remarques, puis touchez le gros bouton.'),
+                h('Conseils pour que le message arrive bien'),
+                p('• Faites toujours un test à vous-même d\'abord, et ouvrez-le sur votre téléphone.'),
+                p('• Gardez du vrai texte : un message fait seulement d\'images finit souvent en courrier indésirable.'),
+                p('• Évitez les MAJUSCULES, les « !!! » et les mots comme « gratuit » dans l\'objet.'),
+                p('• Pour plusieurs personnes, activez la mention de désinscription dans Paramètres > Envoi.'),
+                p('• Gmail : environ 500 e-mails par jour au maximum.'),
+                h('Écrire à des contacts précis'),
+                p('Dans Contacts, cochez des personnes puis « Studio » : elles sont proposées dans « À » sous « Les contacts que j\'ai cochés ».'),
+                h('Programmer un envoi'),
+                p('Choisissez une liste ou « Tous mes contacts », puis « Programmer l\'envoi ». Le logiciel doit rester ouvert à l\'heure prévue.'),
+                h('Personnaliser'),
+                p('Écrivez {{nom}}, {{email}} ou {{entreprise}} dans l\'objet ou le texte : chaque personne reçoit ses propres informations.'),
+                h('Images'),
+                p('Elles sont intégrées au message, rien n\'est hébergé. Maximum 2 Mo par image. Ajoutez un texte alternatif : il s\'affiche si l\'image est bloquée.'),
+                h('Si quelque chose ne va pas'),
+                p('• Le bouton Envoyer est grisé : choisissez un compte dans la liste « De » (sinon ajoutez-le dans Paramètres > Comptes).'),
+                p('• « Connexion expirée » : reconnectez le compte Gmail dans Paramètres > Comptes.'),
+                p('• Aucune liste dans « À » : créez-la dans Contacts > Listes.'),
+                p('• Un courrier supprimé par erreur se retrouve dans la Corbeille.'),
+                p('• Chaque messagerie affiche le message un peu différemment : le test à soi-même est le meilleur contrôle.'),
+              ],
+            ),
+          ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Fermer'))],
+      ),
+    );
   }
 
   void _showHtml() {
@@ -484,18 +530,27 @@ class _StudioScreenState extends State<StudioScreen> {
             children: [
               Text('Mes courriers', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(width: 8),
+              SizedBox(
+                width: 230,
+                child: DropdownButtonFormField<String>(
+                  initialValue: _starter,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Je commence avec', border: OutlineInputBorder(), isDense: true),
+                  items: const [
+                    DropdownMenuItem(value: 'announce', child: Text('Une annonce (titre, texte, bouton)')),
+                    DropdownMenuItem(value: 'text', child: Text('Du texte seulement')),
+                    DropdownMenuItem(value: 'empty', child: Text('Une page vide')),
+                  ],
+                  onChanged: (v) => setState(() => _starter = v ?? 'announce'),
+                ),
+              ),
               FilledButton.icon(
-                onPressed: () => _createDoc('announce'),
+                onPressed: () => _createDoc(_starter),
                 icon: const Icon(Icons.add),
-                label: const Text('Nouveau courrier'),
+                label: const Text('Créer le courrier'),
               ),
-              OutlinedButton.icon(
-                onPressed: () => _createDoc('text'),
-                icon: const Icon(Icons.notes),
-                label: const Text('Courrier 100 % texte'),
-              ),
-              TextButton(onPressed: () => _createDoc('empty'), child: const Text('Page vide')),
               OutlinedButton.icon(onPressed: _editBrand, icon: const Icon(Icons.badge_outlined), label: const Text('Identité visuelle')),
+              OutlinedButton.icon(onPressed: _showGuide, icon: const Icon(Icons.help_outline), label: const Text('Mode d\'emploi')),
             ],
           ),
           if (_prefillContacts.isNotEmpty)
@@ -601,7 +656,7 @@ class _StudioScreenState extends State<StudioScreen> {
             ),
           OutlinedButton.icon(onPressed: _editBrand, icon: const Icon(Icons.badge_outlined), label: const Text('Identité visuelle')),
           OutlinedButton.icon(onPressed: _showHtml, icon: const Icon(Icons.code), label: const Text('Code HTML')),
-          FilledButton.icon(onPressed: _openSend, icon: const Icon(Icons.send), label: const Text('Envoyer…')),
+          OutlinedButton.icon(onPressed: _showGuide, icon: const Icon(Icons.help_outline), label: const Text('Mode d\'emploi')),
         ],
       ),
     );
@@ -629,222 +684,219 @@ class _StudioScreenState extends State<StudioScreen> {
     );
   }
 
-  Widget _swatches(List<int> choices, int selected, ValueChanged<int> onPick) {
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: [
-        for (final c in choices)
-          InkWell(
-            onTap: () => onPick(c),
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                color: _c(c),
-                shape: BoxShape.circle,
-                border: Border.all(color: c == selected ? Theme.of(context).colorScheme.primary : Colors.black26, width: c == selected ? 3 : 1),
-              ),
-            ),
-          ),
-      ],
+  static const _accentNames = <int, String>{
+    0xFF1D4ED8: 'Bleu', 0xFF0F766E: 'Vert canard', 0xFF7C3AED: 'Violet', 0xFFB91C1C: 'Rouge',
+    0xFFC2410C: 'Orange', 0xFF111827: 'Noir', 0xFF0369A1: 'Bleu océan', 0xFF15803D: 'Vert',
+  };
+  static const _backgroundNames = <int, String>{
+    0xFFF3F4F6: 'Gris clair', 0xFFFFFFFF: 'Blanc', 0xFFEFF6FF: 'Bleu très clair',
+    0xFFF0FDF4: 'Vert très clair', 0xFFFFF7ED: 'Orange très clair', 0xFFF5F3FF: 'Violet très clair',
+  };
+  StudioBlockType _addType = StudioBlockType.text;
+
+  Widget _drop<T>({required Key key, required String label, required T value, required List<DropdownMenuItem<T>> items, required ValueChanged<T?> onChanged}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: DropdownButtonFormField<T>(
+        key: key,
+        initialValue: value,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+        items: items,
+        onChanged: onChanged,
+      ),
     );
+  }
+
+  List<DropdownMenuItem<int>> _colorItems(List<int> choices, Map<int, String> names, int current) {
+    final all = [...choices];
+    if (!all.contains(current)) all.add(current);
+    return [
+      for (final c in all)
+        DropdownMenuItem<int>(
+          value: c,
+          child: Row(children: [
+            Container(width: 18, height: 18, decoration: BoxDecoration(color: _c(c), shape: BoxShape.circle, border: Border.all(color: Colors.black26))),
+            const SizedBox(width: 10),
+            Text(names[c] ?? 'Couleur du design'),
+          ]),
+        ),
+    ];
   }
 
   Widget _buildEditPane(BuildContext context, StudioDoc doc, StudioRender render) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    final posValue = (_insertPos != null && _insertPos! <= doc.blocks.length) ? _insertPos : null;
+    final middle = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        TextFormField(
-          key: ValueKey('subject-${doc.id}'),
-          initialValue: doc.subject,
-          decoration: const InputDecoration(labelText: 'Objet du message', border: OutlineInputBorder()),
-          onChanged: (v) {
-            doc.subject = v;
-            _changed();
-          },
-        ),
-        const SizedBox(height: 10),
-        TextFormField(
-          key: ValueKey('pre-${doc.id}'),
-          initialValue: doc.preheader,
-          decoration: const InputDecoration(
-            labelText: 'Texte d\'aperçu (facultatif)',
-            helperText: 'Affiché par la messagerie à côté de l\'objet.',
-            border: OutlineInputBorder(),
-          ),
-          onChanged: (v) {
-            doc.preheader = v;
-            _changed();
-          },
-        ),
-        const SizedBox(height: 14),
-        const Text('Design', style: TextStyle(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            ChoiceChip(
-              label: const Text('Libre'),
-              selected: doc.designKey == null,
-              onSelected: (_) {
+        _studioSection(context, '3', 'Apparence', hint: 'Choisissez dans les listes. Le design règle déjà les couleurs et la police pour vous.', [
+          _drop<String?>(
+            key: ValueKey('design-${doc.designKey}'),
+            label: 'Design',
+            value: doc.designKey,
+            items: [
+              const DropdownMenuItem<String?>(value: null, child: Text('Libre (je choisis moi-même)')),
+              for (final d in studioDesigns) DropdownMenuItem<String?>(value: d.key, child: Text('${d.label} : ${d.description}', overflow: TextOverflow.ellipsis)),
+            ],
+            onChanged: (k) {
+              if (k == null) {
                 doc.designKey = null;
-                _changed();
-              },
-            ),
-            for (final d in studioDesigns)
-              Tooltip(
-                message: d.description,
-                child: ChoiceChip(
-                  avatar: CircleAvatar(backgroundColor: _c(d.accent), radius: 7),
-                  label: Text(d.label),
-                  selected: doc.designKey == d.key,
-                  onSelected: (_) {
-                    _applyDesign(doc, d);
-                    if (_brand.accentColor != null) doc.accentColor = _brand.accentColor!;
+              } else {
+                final d = studioDesignByKey(k);
+                if (d != null) {
+                  _applyDesign(doc, d);
+                  if (_brand.accentColor != null) doc.accentColor = _brand.accentColor!;
+                }
+              }
+              _changed();
+            },
+          ),
+          _drop<int>(
+            key: ValueKey('accent-${doc.accentColor}-${doc.designKey}'),
+            label: 'Couleur principale (boutons, titres)',
+            value: doc.accentColor,
+            items: _colorItems(_accentChoices, _accentNames, doc.accentColor),
+            onChanged: (c) {
+              if (c == null) return;
+              doc.accentColor = c;
+              _changed();
+            },
+          ),
+          _drop<int>(
+            key: ValueKey('bg-${doc.backgroundColor}-${doc.designKey}'),
+            label: 'Fond autour du message',
+            value: doc.backgroundColor,
+            items: _colorItems(_backgroundChoices, _backgroundNames, doc.backgroundColor),
+            onChanged: (c) {
+              if (c == null) return;
+              doc.backgroundColor = c;
+              _changed();
+            },
+          ),
+          _drop<String>(
+            key: ValueKey('font-${doc.fontKey}-${doc.designKey}'),
+            label: 'Police',
+            value: doc.fontKey,
+            items: [for (final k in studioFonts.keys) DropdownMenuItem(value: k, child: Text(k))],
+            onChanged: (v) {
+              if (v == null) return;
+              doc.fontKey = v;
+              _changed();
+            },
+          ),
+          _drop<int>(
+            key: ValueKey('brand-${doc.brandHeader}-${doc.brandFooter}'),
+            label: 'Logo et pied de page (identité visuelle)',
+            value: (doc.brandHeader ? 1 : 0) + (doc.brandFooter ? 2 : 0),
+            items: const [
+              DropdownMenuItem(value: 0, child: Text('Aucun')),
+              DropdownMenuItem(value: 1, child: Text('Logo et nom en haut')),
+              DropdownMenuItem(value: 2, child: Text('Pied de page en bas')),
+              DropdownMenuItem(value: 3, child: Text('En haut et en bas')),
+            ],
+            onChanged: (v) {
+              if (v == null) return;
+              doc.brandHeader = v == 1 || v == 3;
+              doc.brandFooter = v == 2 || v == 3;
+              _changed();
+            },
+          ),
+          Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: const Text('Options avancées'),
+              children: [
+                const SizedBox(height: 4),
+                TextFormField(
+                  key: ValueKey('pre-${doc.id}'),
+                  initialValue: doc.preheader,
+                  decoration: const InputDecoration(
+                    labelText: 'Texte d\'aperçu (facultatif)',
+                    helperText: 'Affiché par la messagerie à côté de l\'objet.',
+                    border: OutlineInputBorder(),
+                  ),
+                  onChanged: (v) {
+                    doc.preheader = v;
                     _changed();
                   },
                 ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 16,
-          children: [
-            FilterChip(
-              label: const Text('En-tête (logo + nom)'),
-              selected: doc.brandHeader,
-              onSelected: (v) {
-                doc.brandHeader = v;
-                _changed();
-              },
-            ),
-            FilterChip(
-              label: const Text('Pied de page'),
-              selected: doc.brandFooter,
-              onSelected: (v) {
-                doc.brandFooter = v;
-                _changed();
-              },
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        Wrap(
-          spacing: 20,
-          runSpacing: 12,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('Couleur principale', style: TextStyle(fontSize: 12)),
-                const SizedBox(height: 4),
-                _swatches(_accentChoices, doc.accentColor, (c) {
-                  doc.accentColor = c;
-                  _changed();
-                }),
+                const SizedBox(height: 8),
               ],
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('Fond autour du message', style: TextStyle(fontSize: 12)),
-                const SizedBox(height: 4),
-                _swatches(_backgroundChoices, doc.backgroundColor, (c) {
-                  doc.backgroundColor = c;
-                  _changed();
-                }),
-              ],
-            ),
-            DropdownButton<String>(
-              value: doc.fontKey,
-              items: [for (final k in studioFonts.keys) DropdownMenuItem(value: k, child: Text('Police : $k'))],
-              onChanged: (v) {
-                if (v == null) return;
-                doc.fontKey = v;
-                _changed();
-              },
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            const Text('Ajouter un bloc', style: TextStyle(fontWeight: FontWeight.w600)),
-            DropdownButton<int?>(
-              value: (_insertPos != null && _insertPos! <= doc.blocks.length) ? _insertPos : null,
-              items: [
-                const DropdownMenuItem<int?>(value: null, child: Text('à la fin')),
-                if (doc.blocks.isNotEmpty) const DropdownMenuItem<int?>(value: 0, child: Text('tout en haut (avant le bloc 1)')),
-                for (var k = 1; k < doc.blocks.length; k++) DropdownMenuItem<int?>(value: k, child: Text('après le bloc $k')),
-              ],
-              onChanged: (v) => setState(() => _insertPos = v),
-            ),
-            for (final t in StudioBlockType.values)
-              ActionChip(
-                avatar: const Icon(Icons.add, size: 16),
-                label: Text(studioBlockLabel(t)),
-                onPressed: () {
-                  final pos = _insertPos;
-                  if (pos == null || pos >= doc.blocks.length) {
-                    doc.blocks.add(_newBlock(t));
-                  } else {
-                    doc.blocks.insert(pos, _newBlock(t));
-                    _insertPos = pos + 1; // le bloc suivant vient juste après celui-ci
-                  }
-                  _changed();
-                },
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        if (doc.blocks.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(24),
-            child: Text('Ajoutez un premier bloc avec les boutons ci-dessus.', textAlign: TextAlign.center),
           ),
-        for (var i = 0; i < doc.blocks.length; i++) _blockCard(context, doc, i),
-        const SizedBox(height: 12),
-        if (render.issues.isNotEmpty) _issuesCard(render),
+        ]),
+        const SizedBox(height: 24),
+        _studioSection(context, '4', 'Contenu du message', hint: 'Ajoutez des blocs l\'un après l\'autre. Aucune image n\'est obligatoire.', [
+          _drop<StudioBlockType>(
+            key: const ValueKey('add-type'),
+            label: 'Je veux ajouter',
+            value: _addType,
+            items: [
+              for (final t in StudioBlockType.values)
+                DropdownMenuItem(
+                  value: t,
+                  child: Text(switch (t) {
+                    StudioBlockType.title => 'Un titre',
+                    StudioBlockType.text => 'Du texte',
+                    StudioBlockType.image => 'Une image',
+                    StudioBlockType.button => 'Un bouton (lien)',
+                    StudioBlockType.callout => 'Un encadré en couleur',
+                    StudioBlockType.divider => 'Un trait de séparation',
+                    StudioBlockType.spacer => 'Un espace vide',
+                  }),
+                ),
+            ],
+            onChanged: (t) => setState(() => _addType = t ?? StudioBlockType.text),
+          ),
+          _drop<int?>(
+            key: ValueKey('add-pos-${doc.blocks.length}-$posValue'),
+            label: 'À quelle place',
+            value: posValue,
+            items: [
+              const DropdownMenuItem<int?>(value: null, child: Text('À la fin')),
+              if (doc.blocks.isNotEmpty) const DropdownMenuItem<int?>(value: 0, child: Text('Tout en haut (avant le bloc 1)')),
+              for (var k = 1; k < doc.blocks.length; k++) DropdownMenuItem<int?>(value: k, child: Text('Après le bloc $k')),
+            ],
+            onChanged: (v) => setState(() => _insertPos = v),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.icon(
+              onPressed: () {
+                final pos = _insertPos;
+                if (pos == null || pos >= doc.blocks.length) {
+                  doc.blocks.add(_newBlock(_addType));
+                } else {
+                  doc.blocks.insert(pos, _newBlock(_addType));
+                  _insertPos = pos + 1;
+                }
+                _changed();
+              },
+              icon: const Icon(Icons.add),
+              label: const Text('Ajouter ce bloc'),
+            ),
+          ),
+          const SizedBox(height: 20),
+          if (doc.blocks.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Aucun bloc pour l\'instant : choisissez ce que vous voulez ajouter, puis « Ajouter ce bloc ».', textAlign: TextAlign.center),
+            ),
+          for (var i = 0; i < doc.blocks.length; i++) _blockCard(context, doc, i),
+        ]),
       ],
     );
-  }
-
-  Widget _issuesCard(StudioRender render) {
-    final scheme = Theme.of(context).colorScheme;
-    return Card(
-      color: scheme.surfaceContainerHighest,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Contrôle qualité', style: TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 6),
-            for (final i in render.issues)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(i.blocking ? Icons.error_outline : Icons.warning_amber_outlined,
-                        size: 18, color: i.blocking ? scheme.error : Colors.orange.shade800),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(i.message)),
-                  ],
-                ),
-              ),
-          ],
-        ),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 48),
+      child: _StudioSendPanel(
+        key: ValueKey('panel-${doc.id}'),
+        doc: doc,
+        brand: _brand,
+        selected: _prefillContacts,
+        onDocChanged: _changed,
+        onBeforeSend: _saveNow,
+        middle: middle,
       ),
     );
   }
@@ -1222,17 +1274,53 @@ class _StudioScreenState extends State<StudioScreen> {
 
 // ====================================================================== envoi
 
-class _StudioSendDialog extends StatefulWidget {
+/// Titre numéroté + carte aérée : même présentation pour toutes les étapes du Studio.
+Widget _studioSection(BuildContext context, String number, String title, List<Widget> children, {String? hint}) {
+  final scheme = Theme.of(context).colorScheme;
+  return Card(
+    margin: EdgeInsets.zero,
+    child: Padding(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            CircleAvatar(radius: 13, backgroundColor: scheme.primary, child: Text(number, style: TextStyle(color: scheme.onPrimary, fontSize: 13, fontWeight: FontWeight.bold))),
+            const SizedBox(width: 10),
+            Expanded(child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+          ]),
+          if (hint != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(hint, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))),
+          const SizedBox(height: 16),
+          ...children,
+        ],
+      ),
+    ),
+  );
+}
+
+/// Envoi « comme un mail classique » : De, À, Objet en haut ; le contenu au milieu (middle) ; le bouton Envoyer en bas.
+class _StudioSendPanel extends StatefulWidget {
   final StudioDoc doc;
   final StudioBrand brand;
   final List<Contact> selected;
-  const _StudioSendDialog({required this.doc, required this.brand, this.selected = const []});
+  final Widget middle;
+  final VoidCallback onDocChanged;
+  final Future<void> Function() onBeforeSend;
+  const _StudioSendPanel({
+    super.key,
+    required this.doc,
+    required this.brand,
+    required this.middle,
+    required this.onDocChanged,
+    required this.onBeforeSend,
+    this.selected = const [],
+  });
 
   @override
-  State<_StudioSendDialog> createState() => _StudioSendDialogState();
+  State<_StudioSendPanel> createState() => _StudioSendPanelState();
 }
 
-class _StudioSendDialogState extends State<_StudioSendDialog> {
+class _StudioSendPanelState extends State<_StudioSendPanel> {
   List<EmailAccount> _accounts = [];
   List<Signature> _signatures = [];
   List<Contact> _contacts = [];
@@ -1344,6 +1432,8 @@ class _StudioSendDialogState extends State<_StudioSendDialog> {
       _say('Choisissez d\'abord un compte expéditeur (Paramètres > Comptes).', error: true);
       return;
     }
+    await widget.onBeforeSend();
+    if (!mounted) return;
     final render = renderStudio(widget.doc, brand: widget.brand);
     final blocking = render.issues.where((i) => i.blocking).toList();
     if (blocking.isNotEmpty) {
@@ -1612,10 +1702,8 @@ class _StudioSendDialogState extends State<_StudioSendDialog> {
       // Même mécanisme que la page Rédaction : file séquentielle, reprise possible, anti-doublon actif.
       final queue = await launchCampaign(state);
       if (!mounted) return;
-      final navigator = Navigator.of(context);
-      navigator.pop();
       await showDialog<void>(
-        context: navigator.context,
+        context: context,
         builder: (_) => BulkSendProgressPanel(queue: queue),
       );
     } catch (e) {
@@ -1625,160 +1713,179 @@ class _StudioSendDialogState extends State<_StudioSendDialog> {
     }
   }
 
+  String get _targetValue => _mode == 'bulk' ? (_listId == null ? 'all' : (_listId == '__sel' ? '__sel' : 'list:$_listId')) : _mode;
+
+  void _setTarget(String v) => setState(() {
+        _message = null;
+        if (v == 'test' || v == 'single') {
+          _mode = v;
+        } else {
+          _mode = 'bulk';
+          _listId = v == 'all' ? null : (v == '__sel' ? '__sel' : v.substring(5));
+        }
+      });
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final render = renderStudio(widget.doc, brand: widget.brand);
-    return AlertDialog(
-      title: const Text('Envoyer ce courrier'),
-      content: SizedBox(
-        width: 480,
-        child: _loading
-            ? const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()))
-            : _loadError != null
-                ? Text(_loadError!)
-                : SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_accounts.isEmpty)
-                          const Text('Aucun compte d\'envoi : ajoutez-en un dans Paramètres > Comptes.')
-                        else
-                          DropdownButtonFormField<EmailAccount>(
-                            initialValue: _account,
-                            isExpanded: true,
-                            decoration: const InputDecoration(labelText: 'Compte expéditeur', border: OutlineInputBorder(), isDense: true),
-                            items: [for (final a in _accounts) DropdownMenuItem(value: a, child: Text(a.email, overflow: TextOverflow.ellipsis))],
-                            onChanged: (a) => setState(() {
-                              _account = a;
-                              _signature = _defaultSignatureFor(a) ?? _signature;
-                            }),
-                          ),
-                        const SizedBox(height: 10),
-                        DropdownButtonFormField<Signature?>(
-                          key: ValueKey('sig-${_signature?.id}'),
-                          initialValue: _signature,
-                          isExpanded: true,
-                          decoration: const InputDecoration(labelText: 'Signature', border: OutlineInputBorder(), isDense: true),
-                          items: [
-                            const DropdownMenuItem<Signature?>(value: null, child: Text('Aucune signature')),
-                            for (final s in _signatures) DropdownMenuItem<Signature?>(value: s, child: Text(s.name, overflow: TextOverflow.ellipsis)),
-                          ],
-                          onChanged: (s) => setState(() => _signature = s),
-                        ),
-                        const SizedBox(height: 12),
-                        Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                          OutlinedButton.icon(onPressed: _busy ? null : _pickAttachments, icon: const Icon(Icons.attach_file, size: 18), label: const Text('Pièces jointes')),
-                          for (final path in _attachments)
-                            InputChip(
-                              label: Text(_baseName(path), overflow: TextOverflow.ellipsis),
-                              onDeleted: _busy ? null : () => setState(() => _attachments.remove(path)),
-                            ),
-                        ]),
-                        const SizedBox(height: 12),
-                        SegmentedButton<String>(
-                          showSelectedIcon: false,
-                          segments: const [
-                            ButtonSegment(value: 'test', label: Text('Test (moi)')),
-                            ButtonSegment(value: 'single', label: Text('Une personne')),
-                            ButtonSegment(value: 'bulk', label: Text('Liste / contacts')),
-                          ],
-                          selected: {_mode},
-                          onSelectionChanged: (s) => setState(() {
-                            _mode = s.first;
-                            _message = null;
-                          }),
-                        ),
-                        const SizedBox(height: 12),
-                        if (_mode == 'test')
-                          Text('Le message complet est envoyé à ${_account?.email ?? 'votre compte'}, avec [TEST] devant l\'objet : '
-                              'vous le voyez comme le recevra un destinataire.'),
-                        if (_mode == 'single') ...[
-                          TextField(
-                            controller: _toController,
-                            keyboardType: TextInputType.emailAddress,
-                            decoration: const InputDecoration(labelText: 'Adresse du destinataire', border: OutlineInputBorder(), isDense: true),
-                          ),
-                          const SizedBox(height: 8),
-                          TextField(
-                            controller: _nameController,
-                            decoration: const InputDecoration(labelText: 'Nom (pour {{nom}}, facultatif)', border: OutlineInputBorder(), isDense: true),
-                          ),
-                        ],
-                        if (_mode == 'bulk') ...[
-                          DropdownButtonFormField<String?>(
-                            initialValue: _listId,
-                            isExpanded: true,
-                            decoration: const InputDecoration(labelText: 'Destinataires', border: OutlineInputBorder(), isDense: true),
-                            items: [
-                              if (widget.selected.isNotEmpty)
-                                DropdownMenuItem<String?>(value: '__sel', child: Text('Contacts sélectionnés (${widget.selected.length})')),
-                              const DropdownMenuItem<String?>(value: null, child: Text('Tous mes contacts')),
-                              for (final l in _lists) DropdownMenuItem<String?>(value: l.id, child: Text(l.name, overflow: TextOverflow.ellipsis)),
-                            ],
-                            onChanged: (v) => setState(() => _listId = v),
-                          ),
-                          if (_lists.isEmpty)
-                            const Padding(
-                              padding: EdgeInsets.only(top: 6),
-                              child: Text('Aucune liste de contacts pour le moment : créez-en une dans Contacts > Listes pour la retrouver ici.', style: TextStyle(fontSize: 12)),
-                            ),
-                          const SizedBox(height: 8),
-                          Text('${_recipients.length} destinataire(s) valide(s). Les contacts « Ne plus contacter » sont exclus.'),
-                          const SizedBox(height: 8),
-                          Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                            OutlinedButton.icon(
-                              onPressed: _busy ? null : _pickSchedule,
-                              icon: const Icon(Icons.schedule, size: 18),
-                              label: Text(_scheduledFor == null ? 'Programmer l\'envoi' : 'Le ${_fmtWhen(_scheduledFor!)}'),
-                            ),
-                            if (_scheduledFor != null)
-                              IconButton(tooltip: 'Annuler la programmation', icon: const Icon(Icons.close), onPressed: () => setState(() => _scheduledFor = null)),
-                          ]),
-                          if (!SendSettings.instance.optOutFooter)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 6),
-                              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                Icon(Icons.warning_amber_outlined, size: 16, color: Colors.orange.shade800),
-                                const SizedBox(width: 6),
-                                const Expanded(
-                                  child: Text(
-                                    'Aucune mention de désinscription n\'est ajoutée : activez-la dans Paramètres > Envoi pour les envois à plusieurs personnes.',
-                                    style: TextStyle(fontSize: 12),
-                                  ),
-                                ),
-                              ]),
-                            ),
-                        ],
-                        if (render.issues.isNotEmpty) ...[
-                          const SizedBox(height: 12),
-                          for (final i in render.issues)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 3),
-                              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                Icon(i.blocking ? Icons.error_outline : Icons.warning_amber_outlined,
-                                    size: 16, color: i.blocking ? scheme.error : Colors.orange.shade800),
-                                const SizedBox(width: 6),
-                                Expanded(child: Text(i.message, style: const TextStyle(fontSize: 12))),
-                              ]),
-                            ),
-                        ],
-                        if (_message != null) ...[
-                          const SizedBox(height: 12),
-                          Text(_message!, style: TextStyle(color: _messageIsError ? scheme.error : const Color(0xFF1B7F5F), fontWeight: FontWeight.w600)),
-                        ],
-                      ],
+    if (_loading) return const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
+    if (_loadError != null) return Padding(padding: const EdgeInsets.all(16), child: Text(_loadError!));
+    const gap = SizedBox(height: 16);
+    final targetItems = <DropdownMenuItem<String>>[
+      const DropdownMenuItem(value: 'test', child: Text('Un test à moi-même')),
+      const DropdownMenuItem(value: 'single', child: Text('Une seule personne (je tape l\'adresse)')),
+      if (widget.selected.isNotEmpty) DropdownMenuItem(value: '__sel', child: Text('Les contacts que j\'ai cochés (${widget.selected.length})')),
+      const DropdownMenuItem(value: 'all', child: Text('Tous mes contacts')),
+      for (final l in _lists) DropdownMenuItem(value: 'list:${l.id}', child: Text('Liste : ${l.name}', overflow: TextOverflow.ellipsis)),
+    ];
+    final sendLabel = _mode == 'test'
+        ? 'Envoyer le test'
+        : (_mode == 'single' ? 'Envoyer' : (_scheduledFor != null ? 'Programmer l\'envoi' : 'Lancer l\'envoi'));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _studioSection(context, '1', 'De qui, pour qui', hint: 'Comme un mail classique : choisissez dans les listes déroulantes.', [
+          if (_accounts.isEmpty)
+            const Padding(padding: EdgeInsets.only(bottom: 16), child: Text('Aucun compte d\'envoi : ajoutez-en un dans Paramètres > Comptes.'))
+          else ...[
+            DropdownButtonFormField<EmailAccount>(
+              initialValue: _account,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'De (mon adresse d\'envoi)', border: OutlineInputBorder()),
+              items: [for (final a in _accounts) DropdownMenuItem(value: a, child: Text(a.email, overflow: TextOverflow.ellipsis))],
+              onChanged: (a) => setState(() {
+                _account = a;
+                _signature = _defaultSignatureFor(a) ?? _signature;
+              }),
+            ),
+            gap,
+          ],
+          DropdownButtonFormField<String>(
+            key: ValueKey('target-$_targetValue-${_lists.length}'),
+            initialValue: _targetValue,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'À (destinataires)', border: OutlineInputBorder()),
+            items: targetItems,
+            onChanged: (v) {
+              if (v != null) _setTarget(v);
+            },
+          ),
+          if (_mode == 'test')
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text('Le message part à ${_account?.email ?? 'votre compte'}, avec [TEST] devant l\'objet, pour le voir comme un destinataire.', style: const TextStyle(fontSize: 12)),
+            ),
+          if (_mode == 'single') ...[
+            gap,
+            TextField(
+              controller: _toController,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(labelText: 'Adresse e-mail du destinataire', border: OutlineInputBorder()),
+            ),
+            gap,
+            TextField(
+              controller: _nameController,
+              decoration: const InputDecoration(labelText: 'Son nom (facultatif, pour {{nom}})', border: OutlineInputBorder()),
+            ),
+          ],
+          if (_mode == 'bulk') ...[
+            const SizedBox(height: 10),
+            Text('${_recipients.length} destinataire(s) valide(s). Les contacts « Ne plus contacter » sont exclus.', style: const TextStyle(fontSize: 12)),
+            if (_lists.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Text('Aucune liste pour le moment : créez-en une dans Contacts > Listes, elle apparaîtra ici.', style: TextStyle(fontSize: 12)),
+              ),
+            const SizedBox(height: 12),
+            Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _pickSchedule,
+                icon: const Icon(Icons.schedule, size: 18),
+                label: Text(_scheduledFor == null ? 'Programmer l\'envoi (facultatif)' : 'Le ${_fmtWhen(_scheduledFor!)}'),
+              ),
+              if (_scheduledFor != null)
+                IconButton(tooltip: 'Annuler la programmation', icon: const Icon(Icons.close), onPressed: () => setState(() => _scheduledFor = null)),
+            ]),
+            if (!SendSettings.instance.optOutFooter)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(Icons.warning_amber_outlined, size: 16, color: Colors.orange.shade800),
+                  const SizedBox(width: 6),
+                  const Expanded(
+                    child: Text(
+                      'Aucune mention de désinscription n\'est ajoutée : activez-la dans Paramètres > Envoi pour les envois à plusieurs personnes.',
+                      style: TextStyle(fontSize: 12),
                     ),
                   ),
-      ),
-      actions: [
-        TextButton(onPressed: _busy ? null : () => Navigator.pop(context), child: const Text('Fermer')),
-        FilledButton.icon(
-          onPressed: (_busy || _loading || _account == null) ? null : _send,
-          icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send),
-          label: Text(_mode == 'test' ? 'Envoyer le test' : (_mode == 'single' ? 'Envoyer' : (_scheduledFor != null ? 'Programmer la campagne' : 'Lancer la campagne'))),
-        ),
+                ]),
+              ),
+          ],
+          gap,
+          DropdownButtonFormField<Signature?>(
+            key: ValueKey('sig-${_signature?.id}'),
+            initialValue: _signature,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Signature', border: OutlineInputBorder()),
+            items: [
+              const DropdownMenuItem<Signature?>(value: null, child: Text('Aucune signature')),
+              for (final s in _signatures) DropdownMenuItem<Signature?>(value: s, child: Text(s.name, overflow: TextOverflow.ellipsis)),
+            ],
+            onChanged: (s) => setState(() => _signature = s),
+          ),
+        ]),
+        const SizedBox(height: 24),
+        _studioSection(context, '2', 'Objet et pièces jointes', [
+          TextFormField(
+            key: ValueKey('subject-${widget.doc.id}'),
+            initialValue: widget.doc.subject,
+            decoration: const InputDecoration(labelText: 'Objet du message', border: OutlineInputBorder()),
+            onChanged: (v) {
+              widget.doc.subject = v;
+              widget.onDocChanged();
+            },
+          ),
+          gap,
+          Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            OutlinedButton.icon(onPressed: _busy ? null : _pickAttachments, icon: const Icon(Icons.attach_file, size: 18), label: const Text('Joindre des fichiers (facultatif)')),
+            for (final path in _attachments)
+              InputChip(
+                label: Text(_baseName(path), overflow: TextOverflow.ellipsis),
+                onDeleted: _busy ? null : () => setState(() => _attachments.remove(path)),
+              ),
+          ]),
+        ]),
+        const SizedBox(height: 24),
+        widget.middle,
+        const SizedBox(height: 24),
+        _studioSection(context, '5', 'Envoyer', [
+          if (render.issues.isNotEmpty) ...[
+            for (final i in render.issues)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(i.blocking ? Icons.error_outline : Icons.warning_amber_outlined, size: 16, color: i.blocking ? scheme.error : Colors.orange.shade800),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(i.message, style: const TextStyle(fontSize: 12))),
+                ]),
+              ),
+            gap,
+          ],
+          if (_message != null) ...[
+            Text(_message!, style: TextStyle(color: _messageIsError ? scheme.error : const Color(0xFF1B7F5F), fontWeight: FontWeight.w600)),
+            gap,
+          ],
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
+              onPressed: (_busy || _account == null) ? null : _send,
+              icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send),
+              label: Text(sendLabel),
+            ),
+          ),
+        ]),
       ],
     );
   }
